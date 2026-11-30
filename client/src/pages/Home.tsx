@@ -151,13 +151,12 @@ export default function Home() {
   } as CSSProperties;
 
   return (
-    /*
-     * `bg-[#050505]` was a hand-picked near-black that matched nothing else in
-     * the app: the palette, the cards and every surface token resolved to
-     * `#0b0c10` / slate, so this one wrapper read as a slightly different black
-     * behind the shelves. The shell owns the background now.
-            hero's title, copy and buttons are never covered by a shelf. */}
-        <main className="relative z-10 mx-auto mt-8 max-w-[1480px] px-4 pb-24 sm:px-6 lg:px-8 overflow-x-auto">
+    <>
+    {/* `bg-[#050505]` was a hand-picked near-black that matched nothing else in
+     the app: the palette, the cards and every surface token resolved to
+     `#0b0c10` / slate, so this one wrapper read as a slightly different black
+     behind the shelves. The shell owns the background now. */}
+    <main className="relative z-10 mx-auto mt-8 max-w-[1480px] px-4 pb-24 sm:px-6 lg:px-8 overflow-x-auto">
           {/*
             The on-screen search bar.
 
@@ -526,7 +525,6 @@ export default function Home() {
             </nav>
           </div>
         </footer>
-      </div>
-    </div>
+    </>
   );
 }
