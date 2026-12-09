@@ -19,7 +19,6 @@ import {
   X,
 } from "lucide-react";
 import { Navbar } from "@/components/layout/Navbar";
-import type { View } from "@/components/layout/navigation";
 import type { Movie } from "@/components/movies/types";
 import { buildTitlePath } from "@/lib/watchRoute";
 import { tmdbImage, tmdbSrcSet } from "@/lib/tmdbImages";
@@ -333,14 +332,6 @@ export default function Vyteenda() {
     [navigate]
   );
 
-  const onNavigate = useCallback(
-    (view: View) => {
-      if (view === "home") navigate("/");
-      else navigate(`/?section=${view}`);
-    },
-    [navigate]
-  );
-
   const total = likedCount + passedCount + Math.max(0, deck.length - index);
   const progress = total > 0 ? Math.round(((likedCount + passedCount) / total) * 100) : 0;
   const currentPoster = current ? posterOf(current) : "";
@@ -348,7 +339,7 @@ export default function Vyteenda() {
 
   return (
     <div className="sv-accent-scope min-h-screen text-white">
-      <Navbar view="vyteenda" onNavigate={onNavigate} />
+      <Navbar view="vyteenda" />
 
       <main className="mx-auto max-w-6xl px-4 pt-4 pb-10 sm:px-6 sm:pt-6 sm:pb-16 lg:px-8">
         <header className="mb-6 flex flex-wrap items-end justify-between gap-4">

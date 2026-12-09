@@ -79,20 +79,18 @@ describe("buildTitlePath", () => {
     expect(buildTitlePath("22980")).toBe("/title/22980");
   });
 
-  it("carries the kind for a series, and only for a series", () => {
+  it("gives a series its own path, and a film the title path", () => {
     expect(buildTitlePath(1396, "movie")).toBe("/title/1396");
+    expect(buildTitlePath(1396, "tv")).toBe("/show/1396?season=1&episode=1");
   });
 
   it("gives a series resume params so a Continue Watching pick survives the details page", () => {
-    // Every click now routes through /title first, so the shelf's promise --
-    // "pick this back up" -- depends on the season/episode riding along. A
-    // series with no resume point still needs the params, because an absent
-    // pair would drop the viewer to S1E1.
-    expect(buildTitlePath(1396, "tv")).toBe(
-      "/title/1396?type=tv&season=1&episode=1",
-    );
+    // Every click now routes through the details page first, so the shelf's
+    // promise -- "pick this back up" -- depends on the season/episode riding
+    // along. A series with no resume point still needs the params, because an
+    // absent pair would drop the viewer to S1E1.
     expect(buildTitlePath(1396, "tv", { season: 3, episode: 7 })).toBe(
-      "/title/1396?type=tv&season=3&episode=7",
+      "/show/1396?season=3&episode=7",
     );
   });
 

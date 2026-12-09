@@ -9,15 +9,24 @@ import { NotificationsBell } from "@/components/layout/NotificationsBell";
 import { savedListIds, subscribeList } from "@/services/lists";
 
 interface NavbarProps {
-  view: View | "vyteenda";
-  onNavigate: (view: View) => void;
+  view?: View | "vyteenda";
 }
 
-const NAV_LINKS: { id: View; label: string }[] = [
-  { id: "home", label: "Home" },
-  { id: "movies", label: "Explore" },
-  { id: "trending", label: "Trending" },
-  { id: "tv", label: "Shows" },
+/**
+ * Public navigation, as real destinations.
+ *
+ * These were buttons that only changed local catalogue state, so the document
+ * had one URL (`/`) no matter how many shelves a visitor opened. Each label now
+ * points at a route that renders the same view, which is what makes those pages
+ * linkable and crawlable.
+ */
+const NAV_LINKS: { id: View; label: string; href: string }[] = [
+  { id: "home", label: "Home", href: "/" },
+  { id: "movies", label: "Explore", href: "/movies" },
+  { id: "trending", label: "Trending", href: "/trending" },
+  { id: "tv", label: "Shows", href: "/tv" },
+  { id: "genres", label: "Genres", href: "/genres" },
+  { id: "collections", label: "Collections", href: "/collections" },
 ];
 
 /**
@@ -86,7 +95,7 @@ function VyteendaLink({ className }: { className: string }) {
  * translucent dark once the page scrolls. Four core destinations, a global
  * command-palette search trigger (⌘K / "/"), and the profile entry.
  */
-export function Navbar({ view, onNavigate }: NavbarProps) {
+export function Navbar({ view }: NavbarProps) {
   const [location] = useLocation();
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
@@ -101,13 +110,6 @@ export function Navbar({ view, onNavigate }: NavbarProps) {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
-
-  const handleNavigate = (next: View) => {
-    setMenuOpen(false);
-    onNavigate(next);
-    const hero = window.scrollY > 0;
-    window.scrollTo({ top: 0, behavior: hero ? "smooth" : "auto" });
-  };
 
   return (
     <header
@@ -133,16 +135,20 @@ export function Navbar({ view, onNavigate }: NavbarProps) {
           {NAV_LINKS.map(link => {
             const active = view === link.id;
             return (
-              <button
+              <Link
                 key={link.id}
-                type="button"
-                onClick={() => handleNavigate(link.id)}
+                href={link.href}
+                onClick={() => {
+                  setMenuOpen(false);
+                  window.scrollTo({ top: 0, behavior: "auto" });
+                }}
+                aria-current={active ? "page" : undefined}
                 className={`text-sm font-medium transition ${
                   active ? "sv-nav-active text-white" : "text-white/60 hover:text-white"
                 }`}
               >
                 {link.label}
-              </button>
+              </Link>
             );
           })}
           <VyteendaLink className="text-sm font-medium" />
@@ -197,10 +203,11 @@ export function Navbar({ view, onNavigate }: NavbarProps) {
           </div>
           <nav className="grid grid-cols-2 gap-x-4 gap-y-3 px-4 py-4 sm:grid-cols-3">
             {NAV_LINKS.map(link => (
-              <button
+              <Link
                 key={link.id}
-                type="button"
-                onClick={() => handleNavigate(link.id)}
+                href={link.href}
+                onClick={() => setMenuOpen(false)}
+                aria-current={view === link.id ? "page" : undefined}
                 className={`text-sm font-medium transition ${
                   view === link.id
                     ? "sv-nav-active text-white"
@@ -208,7 +215,7 @@ export function Navbar({ view, onNavigate }: NavbarProps) {
                 }`}
               >
                 {link.label}
-              </button>
+              </Link>
             ))}
             <VyteendaLink className="text-sm font-medium" />
             <MyListLink className="text-sm font-medium" />

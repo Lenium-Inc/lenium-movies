@@ -22,7 +22,18 @@ void initNative();
  * every call through it 404'd. It is removed rather than left as a dependency
  * the product does not have.
  */
-createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root")!;
+
+/*
+ * Prerendered routes ship a plain-HTML copy of the page inside `#root` so a
+ * crawler that does not execute JavaScript still sees a heading and links.
+ * React replaces the container's children on mount, but clearing first makes
+ * that explicit and avoids the static copy flashing beside the app during the
+ * first render.
+ */
+rootElement.replaceChildren();
+
+createRoot(rootElement).render(
   <LocalSessionProvider>
     <AuthProvider>
       <ActiveProfileProvider>

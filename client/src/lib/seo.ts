@@ -224,6 +224,7 @@ export interface WatchSeoContext {
   description?: string;
   image?: string;
   year?: string | number | null;
+  mediaType?: "movie" | "tv";
 }
 
 /** The tmdb id in `/watch/:id` or `/title/:id`, or null if this is neither. */

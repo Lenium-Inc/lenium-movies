@@ -78,28 +78,36 @@ export const MovieCard: React.FC<MovieCardProps> = ({
   // shipping the 3840px original into a ~200px tile.
   const cardPosterSrcSet = posterSrcSet(movie.poster);
 
-  const handlePlayClick = () => {
+  // `buildTitlePath` is the single place that knows a series lives at
+  // `/show/:id` and a film at `/title/:id`. The href is real so a crawler can
+  // follow the card; the click handler keeps in-app navigation instant.
+  const titlePath = buildTitlePath(handle, mediaType, {
+    season: movie.resumeSeason,
+    episode: movie.resumeEpisode,
+  });
+
+  const handleTitleClick = (event: React.MouseEvent<HTMLAnchorElement>) => {
     if (onPlay) {
+      event.preventDefault();
       onPlay(movie);
+      return;
+    }
+    if (
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
       return;
     }
     if (!handle) {
       console.warn("[MovieCard] Missing title handle:", movie.title);
       return;
     }
-    // `buildTitlePath` is the single place that knows a series needs `type=tv`
-    // and an episode, and a film must carry neither. Hand-writing the path here
-    // is what previously sent series to a route with no episode to play.
-    //
-    // The details page, not the player: every click path on the site now opens
-    // `/title/:id` so the same action never answers two different ways. The
-    // resume season/episode ride along for the Continue Watching case.
-    navigate(
-      buildTitlePath(handle, mediaType, {
-        season: movie.resumeSeason,
-        episode: movie.resumeEpisode,
-      })
-    );
+    event.preventDefault();
+    navigate(titlePath);
   };
 
   return (
@@ -125,9 +133,9 @@ export const MovieCard: React.FC<MovieCardProps> = ({
           </span>
         </div>
       ) : null}
-      <button
-        type="button"
-        onClick={handlePlayClick}
+      <a
+        href={titlePath}
+        onClick={handleTitleClick}
         className={
           "block w-full cursor-pointer text-left" +
           (variant === "score" ? " min-w-0 flex-1" : "")
@@ -201,7 +209,7 @@ export const MovieCard: React.FC<MovieCardProps> = ({
             </div>
           ) : null}
         </div>
-      </button>
+      </a>
 
       {/* Media type badge - top left. Suppressed in the score variant, where the
           rating block already carries the card's metadata and the top-left corner

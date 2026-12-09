@@ -49,14 +49,14 @@
       here still matches what that module produces for "/".
     -->
     <!-- seo:route-head:start -->
-    <title>Stream Vy — Watch Free Movies Online</title>
+    <title>Stream Vy — Find Movies and Shows to Watch</title>
     <meta
       name="description"
-      content="Stream Vy is a free movie platform for watching public domain and openly licensed films online. No sign-up, no subscription — press play."
+      content="Browse films and TV shows by genre, year and rating. Read the cast and synopsis, then follow a link to a provider to watch. Stream Vy is a discovery guide, not a streaming service."
     />
     <meta
       name="keywords"
-      content="free movies, free movie platform, watch free movies online, stream movies online, free streaming, watch movies free, public domain movies, public domain films"
+      content="movie catalogue, movie discovery, find movies to watch, film guide, movie cast and synopsis, tv show guide, where to watch films"
     />
     <meta
       name="robots"
@@ -79,11 +79,11 @@
     <meta property="og:site_name" content="Stream Vy" />
     <meta
       property="og:title"
-      content="Stream Vy — Watch Free Movies Online"
+      content="Stream Vy — Find Movies and Shows to Watch"
     />
     <meta
       property="og:description"
-      content="Stream Vy is a free movie platform for watching public domain and openly licensed films online. No sign-up, no subscription — press play."
+      content="Browse films and TV shows by genre, year and rating. Read the cast and synopsis, then follow a link to a provider to watch. Stream Vy is a discovery guide, not a streaming service."
     />
     <meta property="og:url" content="__SITE_ORIGIN__/" />
     <meta property="og:image" content="__SITE_ORIGIN__/lenium-mark.svg" />
@@ -101,11 +101,11 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta
       name="twitter:title"
-      content="Stream Vy — Watch Free Movies Online"
+      content="Stream Vy — Find Movies and Shows to Watch"
     />
     <meta
       name="twitter:description"
-      content="Stream Vy is a free movie platform for watching public domain and openly licensed films online. No sign-up, no subscription — press play."
+      content="Browse films and TV shows by genre, year and rating. Read the cast and synopsis, then follow a link to a provider to watch. Stream Vy is a discovery guide, not a streaming service."
     />
     <meta name="twitter:image" content="__SITE_ORIGIN__/lenium-mark.svg" />
     <!-- seo:route-head:end -->
@@ -141,19 +141,19 @@
         "name": "Stream Vy",
         "alternateName": ["Stream Vy"],
         "url": "__SITE_ORIGIN__/",
-        "description": "Stream Vy is a free movie platform for watching public domain and openly licensed films online. No sign-up, no subscription — press play.",
+        "description": "Browse films and TV shows by genre, year and rating. Read the cast and synopsis, then follow a link to a provider to watch. Stream Vy is a discovery guide, not a streaming service.",
         "image": "__SITE_ORIGIN__/lenium-mark.svg",
         "sameAs": ["https://github.com/Lenium-Inc/lenium-movies"],
         "creator": {
           "@type": "Organization",
           "name": "Stream Vy",
-          "url": "https://github.com/Lenium-Inc"
+          "url": "__SITE_ORIGIN__/about"
         },
         "potentialAction": {
           "@type": "SearchAction",
           "target": {
             "@type": "EntryPoint",
-            "urlTemplate": "__SITE_ORIGIN__/?search={search_term_string}"
+            "urlTemplate": "__SITE_ORIGIN__/?q={search_term_string}"
           },
           "query-input": "required name=search_term_string"
         }
@@ -165,7 +165,7 @@
         "@context": "https://schema.org",
         "@type": "Organization",
         "name": "Stream Vy",
-        "url": "https://github.com/Lenium-Inc",
+        "url": "__SITE_ORIGIN__/about",
         "logo": "__SITE_ORIGIN__/lenium-mark.svg",
         "sameAs": ["https://github.com/Lenium-Inc/lenium-movies"]
       }
@@ -242,18 +242,22 @@
     -->
     <noscript>
       <main>
-        <h1>Stream Vy — Watch Free Movies Online</h1>
+        <h1>Stream Vy — Find Movies and Shows to Watch</h1>
         <p>
-          Stream Vy is a free movie platform for watching public domain and
-          openly licensed films online. No sign-up, no subscription — press
-          play.
+          Browse films and TV shows by genre, year and rating. Read the cast and
+          synopsis, then follow a link to a provider to watch.
         </p>
         <p>
-          Browse classic and independent movies, stream in your browser, and
-          pick up where you left off.
+          Stream Vy is a discovery guide, not a streaming service. Metadata and
+          artwork come from TMDB; availability and playback are controlled by
+          third-party providers.
         </p>
         <nav>
           <ul>
+            <li><a href="/movies">Movies</a></li>
+            <li><a href="/genres">Genres</a></li>
+            <li><a href="/collections">Collections</a></li>
+            <li><a href="/about">About</a></li>
             <li><a href="/terms">Terms of Service</a></li>
             <li><a href="/privacy">Privacy Policy</a></li>
             <li><a href="/dmca">Copyright &amp; DMCA</a></li>

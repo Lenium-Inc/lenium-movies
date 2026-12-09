@@ -43,6 +43,7 @@
 
 import { execFileSync } from "node:child_process";
 import { loadEnv, type Plugin } from "vite";
+import { COLLECTIONS, normalizeGenre } from "../client/src/lib/collections";
 import {
   INDEXABLE_PATHS,
   ROUTE_HEAD_END,
@@ -55,6 +56,9 @@ import {
 } from "../client/src/lib/seo";
 
 export const SITE_ORIGIN_TOKEN = "__SITE_ORIGIN__";
+
+/** The production host this project deploys to. */
+export const DEFAULT_SITE_ORIGIN = "https://streamvy.me";
 
 /**
  * The API origin token in `index.html`.
@@ -304,6 +308,12 @@ export const ROUTE_CRAWL_HINTS: Record<
   { changefreq: "daily" | "weekly" | "monthly" | "yearly"; priority: number }
 > = {
   "/": { changefreq: "daily", priority: 1 },
+  "/movies": { changefreq: "daily", priority: 0.9 },
+  "/tv": { changefreq: "daily", priority: 0.9 },
+  "/trending": { changefreq: "daily", priority: 0.8 },
+  "/genres": { changefreq: "weekly", priority: 0.8 },
+  "/collections": { changefreq: "weekly", priority: 0.8 },
+  "/about": { changefreq: "monthly", priority: 0.5 },
   "/vyteenda": { changefreq: "weekly", priority: 0.7 },
   "/terms": { changefreq: "yearly", priority: 0.3 },
   "/privacy": { changefreq: "yearly", priority: 0.3 },
@@ -330,11 +340,15 @@ export interface CatalogueEntry {
   year: number | null;
   overview: string;
   posterUrl: string;
+  /** Genre names, when the source provides them. */
+  genres?: string[];
+  mediaType?: "movie" | "tv";
 }
 
 /** One `<url>` entry for a title page. */
 function titleEntry(entry: CatalogueEntry, origin: string): string {
-  const loc = escapeXml(`${origin}/title/${entry.id}`);
+  const path = entry.mediaType === "tv" ? `/show/${entry.id}` : `/title/${entry.id}`;
+  const loc = escapeXml(`${origin}${path}`);
   return [
     "  <url>",
     `    <loc>${loc}</loc>`,
@@ -577,6 +591,168 @@ export async function fetchHomeCatalogue(
   return entries;
 }
 
+/** TMDB movie genres, keyed by id. */
+const TMDB_MOVIE_GENRES: Record<number, string> = {
+  28: "Action", 12: "Adventure", 16: "Animation", 35: "Comedy",
+  80: "Crime", 99: "Documentary", 18: "Drama", 10751: "Family",
+  14: "Fantasy", 36: "History", 27: "Horror", 10402: "Music",
+  9648: "Mystery", 10749: "Romance", 878: "Sci-Fi", 10770: "TV Movie",
+  53: "Thriller", 10752: "War", 37: "Western",
+};
+
+/** TMDB TV genres, keyed by id. */
+const TMDB_TV_GENRES: Record<number, string> = {
+  10759: "Action & Adventure", 16: "Animation", 35: "Comedy", 80: "Crime",
+  99: "Documentary", 18: "Drama", 10751: "Family", 10762: "Kids",
+  9648: "Mystery", 10763: "News", 10764: "Reality", 10765: "Sci-Fi",
+  10766: "Soap", 10767: "Talk", 10768: "War", 37: "Western",
+};
+
+/**
+ * Build-time catalogue fallback from TMDB.
+ *
+ * The media API is the source of the app's catalogue, but it has been observed
+ * returning 429/502 for long stretches, which used to empty the sitemap and
+ * skip every title page. TMDB already supplies the metadata and artwork shown
+ * in the app, so when the API is unavailable the build can still list and
+ * prerender a truthful subset instead of shipping a site with no film pages.
+ */
+export async function fetchTmdbCatalogue(
+  apiKey: string,
+  fetcher: Fetcher = defaultFetcher
+): Promise<CatalogueEntry[]> {
+  const key = apiKey.trim();
+  if (!key) return [];
+  const base = "https://api.themoviedb.org/3";
+  const endpoints: Array<{ path: string; mediaType: "movie" | "tv" }> = [
+    { path: "/movie/popular", mediaType: "movie" },
+    { path: "/movie/top_rated", mediaType: "movie" },
+    { path: "/tv/popular", mediaType: "tv" },
+    { path: "/tv/top_rated", mediaType: "tv" },
+  ];
+  type Result = {
+    id?: unknown;
+    media_type?: unknown;
+    title?: unknown;
+    name?: unknown;
+    release_date?: unknown;
+    first_air_date?: unknown;
+    overview?: unknown;
+    poster_path?: unknown;
+    genre_ids?: unknown;
+  };
+  const entries: CatalogueEntry[] = [];
+  const seen = new Set<string>();
+  for (const endpoint of endpoints) {
+    for (let page = 1; page <= 3; page += 1) {
+      let payload: { results?: Result[] } | null = null;
+      try {
+        payload = (await fetcher(
+          `${base}${endpoint.path}?api_key=${encodeURIComponent(key)}&page=${page}`
+        )) as { results?: Result[] } | null;
+      } catch {
+        break;
+      }
+      const results = Array.isArray(payload?.results) ? payload.results : [];
+      if (results.length === 0) break;
+      for (const item of results) {
+        const id = String(item?.id ?? "").trim();
+        if (!id || seen.has(id)) continue;
+        const titleValue =
+          typeof item.title === "string"
+            ? item.title
+            : typeof item.name === "string"
+              ? item.name
+              : "";
+        const title = titleValue.trim();
+        if (!title) continue;
+        const date =
+          typeof item.release_date === "string"
+            ? item.release_date
+            : typeof item.first_air_date === "string"
+              ? item.first_air_date
+              : "";
+        const yearMatch = /^(\d{4})/.exec(date);
+        const genreMap =
+          endpoint.mediaType === "tv" ? TMDB_TV_GENRES : TMDB_MOVIE_GENRES;
+        const genres = Array.isArray(item.genre_ids)
+          ? item.genre_ids
+              .map(value =>
+                typeof value === "number" ? genreMap[value] : undefined
+              )
+              .filter((value): value is string => Boolean(value))
+          : [];
+        const poster =
+          typeof item.poster_path === "string" && item.poster_path
+            ? `https://image.tmdb.org/t/p/w500${item.poster_path}`
+            : "";
+        seen.add(id);
+        entries.push({
+          id,
+          title,
+          year: yearMatch ? Number(yearMatch[1]) : null,
+          overview:
+            typeof item.overview === "string" ? item.overview.trim() : "",
+          posterUrl: poster,
+          genres,
+          mediaType: endpoint.mediaType,
+        });
+        if (entries.length >= MAX_SITEMAP_URLS) return entries;
+      }
+    }
+  }
+  return entries;
+}
+
+/** Discovery routes that have at least three catalogue titles behind them. */
+const INDEXABLE_GENRE_SLUGS = new Set([
+  "action",
+  "adventure",
+  "animation",
+  "comedy",
+  "crime",
+  "documentary",
+  "drama",
+  "family",
+  "fantasy",
+  "history",
+  "horror",
+  "music",
+  "mystery",
+  "romance",
+  "sci-fi",
+  "thriller",
+  "war",
+  "western",
+]);
+
+export function catalogueDiscoveryPaths(
+  entries: readonly CatalogueEntry[]
+): string[] {
+  const genreCounts = new Map<string, number>();
+  for (const entry of entries) {
+    for (const genre of entry.genres ?? []) {
+      genreCounts.set(genre, (genreCounts.get(genre) ?? 0) + 1);
+    }
+  }
+  const paths: string[] = [];
+  for (const [genre, count] of genreCounts) {
+    const slug = normalizeGenre(genre);
+    if (count >= 3 && INDEXABLE_GENRE_SLUGS.has(slug)) {
+      paths.push(`/genres/${slug}`);
+    }
+  }
+  for (const collection of COLLECTIONS) {
+    const count = entries.filter(entry =>
+      (entry.genres ?? []).some(
+        genre => normalizeGenre(genre) === normalizeGenre(collection.genre)
+      )
+    ).length;
+    if (count >= 3) paths.push(`/collections/${collection.slug}`);
+  }
+  return paths;
+}
+
 /** The static routes plus one entry per film. */
 export function renderCatalogueSitemap(
   entries: readonly CatalogueEntry[],
@@ -601,10 +777,181 @@ export function renderCatalogueSitemap(
       .filter(Boolean)
       .join("\n");
   });
+  const extra = catalogueDiscoveryPaths(entries).map(path => {
+    const loc = `${origin}${path}`;
+    return `  <url>\n    <loc>${escapeXml(loc)}</loc>\n  </url>`;
+  });
+  urls.push(...extra);
   urls.push(...entries.map(entry => titleEntry(entry, origin)));
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join(
     "\n"
   )}\n</urlset>\n`;
+}
+
+const escapeHtml = (value: string): string =>
+  value
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const labelFromSlug = (slug: string): string =>
+  slug
+    .split("-")
+    .filter(Boolean)
+    .map(part => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(" ");
+
+const titlePath = (entry: CatalogueEntry): string =>
+  entry.mediaType === "tv" ? `/show/${entry.id}` : `/title/${entry.id}`;
+
+/**
+ * Plain, crawlable HTML for a route.
+ *
+ * The app renders into an empty `#root`, so a crawler that does not execute
+ * JavaScript sees no film links at all. This writes the same useful content --
+ * a heading, a short description, and links to the titles and discovery pages --
+ * into the document before the bundle loads. `main.tsx` clears the container
+ * before React mounts, so the static copy never lingers beside the app.
+ */
+export function staticBodyForPath(
+  path: string,
+  catalogue: readonly CatalogueEntry[]
+): string {
+  const filmLink = (entry: CatalogueEntry): string =>
+    `<li><a href="${escapeHtml(titlePath(entry))}" style="color:#fff">${escapeHtml(
+      entry.title
+    )}${entry.year ? ` (${entry.year})` : ""}</a></li>`;
+  const list = (entries: readonly CatalogueEntry[]): string =>
+    entries.length
+      ? `<ul style="line-height:1.9">${entries.slice(0, 100).map(filmLink).join("")}</ul>`
+      : "";
+
+  let heading = "Stream Vy — Find Movies and Shows to Watch";
+  let intro =
+    "Browse films and TV shows by genre, year and rating. Read the cast and synopsis, then follow a link to a provider to watch. Stream Vy is a discovery guide, not a streaming service.";
+  let entries = catalogue;
+  let extra = "";
+
+  if (path === "/movies") {
+    heading = "Movies";
+    intro =
+      "Browse films by genre, year and rating. Open any title for its cast, synopsis and where-to-watch links.";
+    entries = catalogue.filter(entry => entry.mediaType !== "tv");
+  } else if (path === "/tv") {
+    heading = "TV Shows";
+    intro =
+      "Browse series with season and episode details. Open a show for its synopsis, cast and where-to-watch links.";
+    entries = catalogue.filter(entry => entry.mediaType === "tv");
+  } else if (path === "/trending") {
+    heading = "Trending";
+    intro =
+      "The titles drawing the most attention in the catalogue right now, refreshed as viewing activity changes.";
+    entries = catalogue.slice(0, 40);
+  } else if (path === "/genres") {
+    heading = "Genres";
+    intro =
+      "Pick a genre to see matching films, from horror and science fiction to crime, westerns and animation.";
+    entries = [];
+    extra = `<div class="seo-static"><p><a href="/movies" style="color:#fff">All movies</a> · <a href="/collections" style="color:#fff">Collections</a> · <a href="/about" style="color:#fff">About</a></p></div>`;
+  } else if (path.startsWith("/genres/")) {
+    const label = labelFromSlug(path.slice("/genres/".length));
+    heading = `${label} Movies`;
+    intro = `Films in the ${label.toLowerCase()} genre, with cast, synopsis and where-to-watch links for each title.`;
+    entries = catalogue.filter(entry =>
+      (entry.genres ?? []).some(
+        genre => normalizeGenre(genre) === normalizeGenre(label)
+      )
+    );
+  } else if (path === "/collections") {
+    heading = "Collections";
+    intro =
+      "Short, hand-picked entry points into the catalogue, each collecting titles that already exist in it.";
+    entries = [];
+    extra = `<ul style="line-height:1.9">${COLLECTIONS.map(
+      collection =>
+        `<li><a href="/collections/${escapeHtml(collection.slug)}" style="color:#fff">${escapeHtml(
+          collection.title
+        )}</a> — ${escapeHtml(collection.description)}</li>`
+    ).join("")}</ul>`;
+  } else if (path.startsWith("/collections/")) {
+    const slug = path.slice("/collections/".length);
+    const collection = COLLECTIONS.find(item => item.slug === slug);
+    const label = collection?.title ?? labelFromSlug(slug);
+    heading = label;
+    intro =
+      collection?.description ??
+      `${label}: a curated starting point into the catalogue.`;
+    entries = catalogue.filter(entry =>
+      (entry.genres ?? []).some(
+        genre => normalizeGenre(genre) === normalizeGenre(collection?.genre ?? label)
+      )
+    );
+  } else if (path === "/about") {
+    heading = "A catalogue and a guide, not a streaming service.";
+    intro =
+      "Stream Vy helps you find something worth watching. Metadata and artwork come from TMDB; playback and availability are controlled by third-party providers.";
+    entries = [];
+  } else if (path === "/vyteenda") {
+    heading = "Vyteenda — Find Your Next Watch";
+    intro =
+      "Swipe through hand-picked films. Tap the heart to save a match to My List, or pass and keep looking.";
+    entries = catalogue.slice(0, 20);
+  } else if (path === "/terms" || path === "/privacy" || path === "/dmca") {
+    heading =
+      path === "/terms"
+        ? "Terms of Service"
+        : path === "/privacy"
+          ? "Privacy Policy"
+          : "Copyright & DMCA";
+    intro = `The ${heading.toLowerCase()} for Stream Vy.`;
+    entries = [];
+  } else if (path.startsWith("/title/") || path.startsWith("/show/")) {
+    const entry = catalogue.find(item => titlePath(item) === path);
+    if (entry) {
+      heading = `${entry.title}${entry.year ? ` (${entry.year})` : ""}`;
+      intro = entry.overview || `Synopsis, cast and where-to-watch links for ${entry.title}.`;
+      entries = [];
+      const genreLinks = (entry.genres ?? [])
+        .filter(genre => INDEXABLE_GENRE_SLUGS.has(normalizeGenre(genre)))
+        .map(
+          genre =>
+            `<a href="/genres/${normalizeGenre(genre)}" style="color:#fff">${escapeHtml(genre)}</a>`
+        )
+        .join(" · ");
+      const browseHref = entry.mediaType === "tv" ? "/tv" : "/movies";
+      const browseLabel =
+        entry.mediaType === "tv" ? "Browse more shows" : "Browse more movies";
+      extra = `<div class="seo-static"><p>${
+        entry.posterUrl
+          ? `<img src="${escapeHtml(entry.posterUrl)}" alt="${escapeHtml(
+              entry.title
+            )} poster" width="200" style="border-radius:8px" />`
+          : ""
+      }</p>${genreLinks ? `<p>Genres: ${genreLinks}</p>` : ""}<p><a href="${browseHref}" style="color:#fff">${browseLabel}</a></p></div>`;
+    }
+  }
+
+  return `<div class="seo-static" style="max-width:900px;margin:0 auto;padding:32px 20px;color:#e5e5e5;background:#0b0c10;font-family:system-ui,sans-serif"><p style="text-transform:uppercase;letter-spacing:.16em;font-size:11px;color:#9ca3af">Stream Vy</p><h1 style="font-size:2rem;line-height:1.15;color:#fff">${escapeHtml(
+    heading
+  )}</h1><p style="line-height:1.7;color:#c7c7c7">${escapeHtml(
+    intro
+  )}</p>${list(entries)}${extra}<p><a href="/" style="color:#fff">Home</a> · <a href="/movies" style="color:#fff">Movies</a> · <a href="/genres" style="color:#fff">Genres</a> · <a href="/collections" style="color:#fff">Collections</a> · <a href="/about" style="color:#fff">About</a></p></div>`;
+}
+
+/** Replace the empty React root with crawlable HTML. */
+export function injectStaticBody(html: string, body: string): string {
+  if (!body) return html;
+  const open = html.indexOf('<div id="root">');
+  if (open < 0) return html;
+  const bodyEnd = html.indexOf("</body>", open);
+  const close = html.lastIndexOf("</div>", bodyEnd);
+  if (bodyEnd < 0 || close < open) return html;
+  return (
+    html.slice(0, open) +
+    `<div id="root">${body}</div>` +
+    html.slice(close + "</div>".length)
+  );
 }
 
 export function prerenderFileName(path: string): string {
@@ -628,12 +975,16 @@ export function prerenderFileName(path: string): string {
 export function prerenderRoutes(
   html: string,
   origin: string,
-  paths: readonly string[] = INDEXABLE_PATHS
+  paths: readonly string[] = INDEXABLE_PATHS,
+  bodyForPath?: (path: string) => string
 ): Array<{ fileName: string; source: string }> {
-  return paths.map(path => ({
-    fileName: prerenderFileName(path),
-    source: injectOrigin(applyRouteHead(html, pageSeo(path), origin), origin),
-  }));
+  return paths.map(path => {
+    const withHead = injectOrigin(applyRouteHead(html, pageSeo(path), origin), origin);
+    return {
+      fileName: prerenderFileName(path),
+      source: bodyForPath ? injectStaticBody(withHead, bodyForPath(path)) : withHead,
+    };
+  });
 }
 
 /**
@@ -666,13 +1017,15 @@ export function prerenderTitlePages(
     // film page was in before this existed.
     .filter(entry => entry.title)
     .map(entry => {
-      const path = `/title/${entry.id}`;
+      const path =
+        entry.mediaType === "tv" ? `/show/${entry.id}` : `/title/${entry.id}`;
       const movie = {
         id: entry.id,
         title: entry.title,
         description: entry.overview || undefined,
         image: entry.posterUrl || undefined,
         year: entry.year,
+        mediaType: entry.mediaType,
       };
       const withHead = applyRouteHead(html, pageSeo(path, { movie }), origin);
       const withJsonLd = injectBeforeHeadEnd(
@@ -681,7 +1034,10 @@ export function prerenderTitlePages(
       );
       return {
         fileName: prerenderFileName(path),
-        source: injectOrigin(withJsonLd, origin),
+        source: injectStaticBody(
+          injectOrigin(withJsonLd, origin),
+          staticBodyForPath(path, [entry])
+        ),
       };
     });
 }
@@ -699,7 +1055,8 @@ async function loadCatalogue(
     warn: (message: string) => void;
     info: (message: string) => void;
   },
-  resolvedApiOrigin: string
+  resolvedApiOrigin: string,
+  tmdbApiKey: string
 ): Promise<CatalogueEntry[]> {
   const apiBase = (resolvedApiOrigin || "").trim();
   if (!apiBase || apiBase === "/") {
@@ -711,23 +1068,47 @@ async function loadCatalogue(
   }
   try {
     const catalogue = await fetchHomeCatalogue(apiBase);
-    plugin.info(
-      `Sitemap: ${catalogue.length} title pages from the catalogue.`
+    if (catalogue.length > 0) {
+      plugin.info(
+        `Sitemap: ${catalogue.length} title pages from the catalogue.`
+      );
+      return catalogue;
+    }
+    plugin.warn(
+      "The catalogue home feed returned no titles; trying the TMDB fallback."
     );
-    return catalogue;
   } catch (error) {
     plugin.warn(
-      `Could not read the catalogue for sitemap.xml (${String(error)}). ` +
-        "The static routes are still listed; title pages will be missing " +
-        "until a build can reach the backend."
+      `Could not read the catalogue home feed (${String(error)}); trying the TMDB fallback.`
     );
-    return [];
   }
+
+  if (tmdbApiKey) {
+    try {
+      const fallback = await fetchTmdbCatalogue(tmdbApiKey);
+      plugin.info(
+        `Sitemap: ${fallback.length} title pages from the TMDB fallback.`
+      );
+      return fallback;
+    } catch (error) {
+      plugin.warn(
+        `The TMDB fallback also failed (${String(error)}). The static routes ` +
+          "are still listed; title pages will be missing until a build can " +
+          "reach a catalogue source."
+      );
+    }
+  } else {
+    plugin.warn(
+      "No VITE_TMDB_API_KEY is configured, so the TMDB catalogue fallback is off."
+    );
+  }
+  return [];
 }
 
 export function seoOriginPlugin(): Plugin {
   let origin = "";
   let apiOrigin = DEFAULT_API_ORIGIN;
+  let tmdbApiKey = "";
   let catalogue: CatalogueEntry[] = [];
 
   return {
@@ -740,7 +1121,7 @@ export function seoOriginPlugin(): Plugin {
      */
     enforce: "post",
     async buildStart() {
-      catalogue = await loadCatalogue(this, apiOrigin);
+      catalogue = await loadCatalogue(this, apiOrigin, tmdbApiKey);
     },
     /*
      * `configResolved` rather than reading `process.env` inline: Vite does *not*
@@ -760,14 +1141,27 @@ export function seoOriginPlugin(): Plugin {
       const fromFile = loadEnv(config.mode, config.envDir, "VITE_SITE_URL");
       origin =
         normalizeOrigin(fromFile.VITE_SITE_URL ?? process.env.VITE_SITE_URL) ||
-        vercelProductionOrigin();
+        vercelProductionOrigin() ||
+        DEFAULT_SITE_ORIGIN;
 
       const apiFile = loadEnv(config.mode, config.envDir, "VITE_");
       apiOrigin = resolveApiOrigin(apiFile, process.env);
+      tmdbApiKey = (
+        apiFile.VITE_TMDB_API_KEY ||
+        process.env.VITE_TMDB_API_KEY ||
+        process.env.TMDB_API_KEY ||
+        ""
+      ).trim();
     },
 
     transformIndexHtml(html: string) {
-      return injectOrigin(html, origin).split(API_ORIGIN_TOKEN).join(apiOrigin);
+      const withOrigins = injectOrigin(html, origin)
+        .split(API_ORIGIN_TOKEN)
+        .join(apiOrigin);
+      return injectStaticBody(
+        withOrigins,
+        staticBodyForPath("/", catalogue)
+      );
     },
 
     /*
@@ -799,9 +1193,23 @@ export function seoOriginPlugin(): Plugin {
 
         for (const page of prerenderRoutes(
           injectOrigin(entry.source, origin),
-          origin
+          origin,
+          INDEXABLE_PATHS,
+          path => staticBodyForPath(path, catalogue)
         )) {
           this.emitFile({ type: "asset", ...page });
+        }
+
+        const discoveryPaths = catalogueDiscoveryPaths(catalogue);
+        if (origin && discoveryPaths.length > 0) {
+          for (const page of prerenderRoutes(
+            injectOrigin(entry.source, origin),
+            origin,
+            discoveryPaths,
+            path => staticBodyForPath(path, catalogue)
+          )) {
+            this.emitFile({ type: "asset", ...page });
+          }
         }
 
         /*

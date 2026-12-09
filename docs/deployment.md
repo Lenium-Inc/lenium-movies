@@ -11,9 +11,9 @@ is what is actually deployed and what an operator has to configure.
 ## What is deployed
 
 | Component           | Where              | Configuration                                      |
-| ------------------- | ------------------ | -------------------------------------------------- |
-| SPA                 | Cloudflare Workers | `wrangler.jsonc`: `vite build`, `dist/public` uploads as static assets, unmatched routes fall back to `index.html` |
-| Account API         | Same Worker        | `cf/worker.ts` routes `/api/*`; `pg` is aliased to the Neon driver by `cf/pg-shim.ts` |
+| ------------------- | ------------------ | --------------------------------------------------|
+| SPA                 | Cloudflare Pages   | `wrangler pages deploy`; `functions/[[path]].ts` middleware handles canonical host redirect, SPA route noindex, and filtered query noindex; `dist/public` serves static assets with index.html fallback |
+| Account API         | Separate Worker    | `cf/api-worker.ts` routes `/api/*`; `pg` is aliased to the Neon driver by `cf/pg-shim.ts`; deployed with `npx wrangler deploy` |
 | Catalogue/playback API | Cloud Run (Render optional) | Root `Dockerfile` (Flask + Chromium), 2 vCPU / 2 GiB, `ALLOWED_ORIGINS`, `DATABASE_URL` |
 | Postgres            | Neon               | `DATABASE_URL`                                     |
 | Catalogue cache     | SQLite on the Flask service's disk | `movie-backend/data/`                    |
@@ -153,31 +153,19 @@ The title page's trailer lookup (`/api/trailer`) needs `TMDB_API_KEY` on the
 Worker. It answers `{ "trailer": null }` when no playable YouTube trailer
 exists, so the page falls back to artwork.
 
-## Cloudflare Workers
+## Cloudflare Workers (API)
 
-The site is one Worker: `cf/worker.ts` serves the APIs and delegates everything
-else to the `ASSETS` binding, which holds the output of `vite build`. The route
-table mirrors the files that used to sit under `api/`, most-specific first:
+The account API is served by a separate Worker: `cf/api-worker.ts` handles all
+/api/* routes (image, trailer, android-version, proxy/stream, proxy/download, and
+the account catch-all). This Worker is deployed with `npx wrangler deploy`. It uses
+the `nodejs_compat` flag and reads `DATABASE_URL`, `TMDB_API_KEY`, and
+`ALLOWED_ORIGINS` from runtime secrets (set with `npx wrangler secret put ...`).
+The `pg` module is aliased to `cf/pg-shim.ts` which subclasses Neon's serverless
+`Pool` over WebSockets — this requires a Neon database.
 
-| Path                    | Handler                                   |
-| ----------------------- | ----------------------------------------- |
-| `/api/image`            | `cf/image.ts` (Workers-native, no `sharp`) |
-| `/api/trailer`          | `api/trailer.ts` (unchanged Edge handler)  |
-| `/api/android-version`  | `api/android-version.ts`                   |
-| `/api/proxy/stream`     | `api/proxy/stream.ts`                      |
-| `/api/proxy/download`   | `api/proxy/download.ts`                    |
-| `/api`, `/api/*`        | `api/[...path].ts` through `cf/adapter.ts` |
-
-`api/[...path].ts` is still written for a Node `(req, res)` pair, so
-`cf/adapter.ts` builds that pair from a web `Request`, hands the body over as raw
-text (the handler's `bodyOf` accepts strings), and turns `res.status/json/send`
-back into a `Response`. The handler source is byte-identical on Vercel/Render.
-
-The account API talks to Postgres through `pg.Pool`, including real
-transactions. Workers cannot load the native driver, so `wrangler.jsonc` aliases
-`pg` to `cf/pg-shim.ts`, which subclasses Neon's serverless `Pool` over
-WebSockets. **This requires a Neon database** — the driver's WebSocket transport
-is pointed at the Neon host in `DATABASE_URL`, not a generic Postgres proxy.
+The Worker name remains `streamvy` so its workers.dev subdomain
+(`streamvy.<account>.workers.dev`) and existing secrets continue to work without
+reconfiguration.
 
 ### Configuration
 
@@ -218,8 +206,8 @@ points at the Worker.
 ### Local preview
 
 ```
-cp .dev.vars.example .dev.vars   # fill in DATABASE_URL / TMDB_API_KEY
-npm run preview:cf               # vite build && wrangler dev
+npm run preview:cf               # wrangler dev for the API worker
+npm run preview:pages            # wrangler pages dev dist/public for the frontend
 ```
 
 `wrangler dev` runs on the local `workerd` runtime, which needs macOS 13.5+ (or
@@ -231,10 +219,8 @@ bundles the Worker with `wrangler deploy --dry-run` but does not execute it.
 
 ```
 npx wrangler login           # or export CLOUDFLARE_API_TOKEN
-npm run deploy:cf            # vite build && wrangler deploy
+npm run deploy:cf            # build + deploy API Worker + Pages
 ```
-
-### Workers Builds (Git integration)
 
 If the repo is connected in the Cloudflare dashboard instead of deployed from a
 laptop, the project settings are:
@@ -253,63 +239,6 @@ at build time — setting them only as Worker runtime secrets is too late.
 
 The dry run is worth running first: it reports the bundle size (the free plan
 allows 3 MB compressed, 10 MB paid) and surfaces anything that failed to bundle.
-
-### Image route differences
-
-`cf/image.ts` keeps the same host allowlist, query shape and cache headers as the
-Node route, but cannot resize. TMDB artwork takes the same 307 redirect to the
-matching `image.tmdb.org` rendition; other allowlisted hosts are streamed through
-uncropped and immutable. If downscaling matters on Cloudflare, enable Image
-Resizing on the zone, which is a paid feature.
-
-## Headers Render injects after the app
-
-`X-Render-Origin-Server` and `rndr-id` are added by Render's edge *after* this
-process writes its response. No Flask or WSGI change can remove them, because the
-application never sees them. They are listed in the scrubber defensively in case
-a future proxy forwards them, but actually dropping them needs a hop in front of
-Render that can rewrite response headers — a Cloudflare Worker, or routing
-through the Vercel deployment.
-
-Do not strip `rndr-id` blindly. Render uses it to route requests to the right
-service; removing it can break routing rather than just hide a header. Verify on
-a preview deployment first.
-
-## `forwarded_allow_ips`
-
-`gunicorn.conf.py` sets `forwarded_allow_ips = "*"`, which is what makes client
-IPs correct behind Render's proxy and therefore what the wrapper's rate limiter
-reads. It also means a caller reaching Gunicorn directly can spoof
-`X-Forwarded-For`. This matters while rate limiting lives in the wrapper instead
-of the app: see [security](security.md).
-
-## No operational safety net
-
-- **No CI.** Tests, type checking, the secret scan, and the build are manual.
-- **No monitoring.** No error tracking, no uptime check, no alerting. An outage is
-  discovered by users.
-- **No backup verification.** Neon backups are provider defaults. Nobody has run a
-  restore.
-- **No rollback procedure beyond "redeploy the previous commit."** There is no
-  migration to reverse, because there is no migration system.
-- **No cost tracking.** Postgres, Cloudflare requests/bandwidth, and — significantly — video
-  egress through the relay are the main variable costs, and the relay is
-  unmetered by anything but the hosting bill.
-- **The SQLite catalogue cache is on ephemeral service disk.** It is a cache and
-  an outage fallback, so losing it costs a slow first request, not data.
-
-## Before a public launch
-
-1. Set `ALLOWED_ORIGINS` to the real origins. A wildcard is not acceptable.
-2. Set `VITE_MOVIE_API_BASE_URL` to a domain you control, and confirm the
-   deployment is redeployed afterward. See [environment](environment.md).
-3. Set `TMDB_API_KEY` and confirm the commercial terms question is answered.
-4. Configure the start command and verify `Server` is absent.
-5. Run the four verification commands from [testing](testing.md) against the
-   deployed build, not just locally.
-6. Decide whether rate limiting at the app layer is acceptable to defer. It is the
-   one gap here that a hostile caller can exploit directly.
-
 ## Artwork downscaling (`/api/image`)
 
 The catalogue CDN (`pbcdn*.aoneroom.com`) serves one rendition per asset --

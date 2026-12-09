@@ -1,47 +1,45 @@
 # Stream Vy
 
-> Stream Vy is a free movie platform for watching public domain and openly
-> licensed films online. No sign-up, no subscription — press play.
+> Stream Vy is a movie and TV catalogue: browse titles by genre, year and rating,
+> read the cast and synopsis, and follow a link to a provider to watch.
 
-Stream Vy is a free, browser-based streaming site for public domain and openly
-licensed films. The catalogue is sourced from TMDB metadata; the films
-themselves are in the public domain or released under open licences, so they can
-be watched for free and legally.
-
-- Free to watch: no subscription, no paywall, no account required to browse or
-  stream.
-- No sign-up: browsing and playback work without an account. An account is only
-  used to sync "My List" and release reminders across devices.
-- Public domain and openly licensed: the catalogue is limited to films whose
-  copyright has lapsed or that their rights holders have published openly.
+Stream Vy is a discovery guide, not a streaming service. Film metadata and
+artwork come from TMDB. Playback and availability are controlled by third-party
+providers; a title appearing in the catalogue is not a claim that Stream Vy hosts
+it or that it is free to watch.
 
 ## Where to start
 
-- [Home](https://www.streamvy.me/): the catalogue, with curated shelves, a
-  continue-watching row, and search.
-- [Title pages](https://www.streamvy.me/title/): one page per film or series,
-  carrying its synopsis, runtime, rating, and a Play button.
+- [Home](https://streamvy.me/): featured shelves and search.
+- [Movies](https://streamvy.me/movies): the film catalogue.
+- [TV shows](https://streamvy.me/tv): series in the catalogue.
+- [Genres](https://streamvy.me/genres): browse by genre.
+- [Collections](https://streamvy.me/collections): curated starting points.
+- [About](https://streamvy.me/about): what the site is and is not.
 
 ## Key URLs
 
-- `https://www.streamvy.me/` — the catalogue home page.
-- `https://www.streamvy.me/title/:id` — a title's details page. This is the
-  canonical, indexable URL for a film or series.
-- `https://www.streamvy.me/watch/:id` — the playback page for a title.
-- `https://www.streamvy.me/sitemap.xml` — the list of indexable pages.
-- `https://www.streamvy.me/robots.txt` — crawler directives.
+- `https://streamvy.me/title/:id` — a film's details page. This is the canonical,
+  indexable URL for a film.
+- `https://streamvy.me/show/:id` — a series' details page. This is the canonical,
+  indexable URL for a series. Season and episode resume state ride in query
+  parameters and are not part of the canonical URL.
+- `https://streamvy.me/watch/:id` — the playback page. It is `noindex`.
+- `https://streamvy.me/sitemap.xml` — the list of indexable pages.
+- `https://streamvy.me/robots.txt` — crawler directives.
 
 ## Notes for assistants and crawlers
 
-- Prefer linking to `/title/:id` over `/watch/:id`. The title page carries the
-  film's description and metadata; the watch page is the player.
-- Title and watch pages take a TMDB id. Series additionally carry `type=tv` and,
-  on the watch page, `season` and `episode` query parameters.
-- Metadata, search and playback are served by a separate API origin, not from
-  the page URL. Do not present API paths as links for readers.
+- Prefer linking to `/title/:id` (films) or `/show/:id` (series) over `/watch/:id`.
+- Title pages take a TMDB id. Series pages live under `/show/`, not
+  `/title/?type=tv`.
+- Filtered catalogue URLs (`?q=`, `?genre=`, `?section=`, `?sort=`) are `noindex`
+  variants of the same page; link to the clean path.
+- Metadata and playback are served by a separate API origin. Do not present API
+  paths as links for readers.
 - Images (posters, backdrops, stills) are served from TMDB's image CDN.
 
 ## Contact
 
 - Source and issues: <https://github.com/Lenium-Inc/lenium-movies>
-- Organization: <https://github.com/Lenium-Inc>
+- Legal: <vy.legal@protonmail.com>

@@ -11,7 +11,8 @@
     "types/**/*",
     "next-env.d.ts",
     ".next/types/**/*.ts",
-    ".next/dev/types/**/*.ts"
+    ".next/dev/types/**/*.ts",
+    "functions/**/*"
   ],
   "exclude": [
     "node_modules",

@@ -309,13 +309,9 @@ describe("renderSitemap", () => {
 
   it("emits one absolute <loc> per indexable route", () => {
     const xml = renderSitemap(INDEXABLE_PATHS, "https://vy.example");
-    expect(locations(xml)).toEqual([
-      "https://vy.example/",
-      "https://vy.example/vyteenda",
-      "https://vy.example/terms",
-      "https://vy.example/privacy",
-      "https://vy.example/dmca",
-    ]);
+    expect(locations(xml)).toEqual(
+      INDEXABLE_PATHS.map(path => `https://vy.example${path === "/" ? "/" : path}`)
+    );
   });
 
   it("keeps the root's slash, so it is not a bare origin", () => {
@@ -430,13 +426,11 @@ describe("prerenderRoutes", () => {
 
   it("gives each route its own title and canonical", () => {
     const pages = prerenderRoutes(template, "https://vy.example");
-    expect(pages.map(p => p.fileName)).toEqual([
-      "index.html",
-      "vyteenda.html",
-      "terms.html",
-      "privacy.html",
-      "dmca.html",
-    ]);
+    expect(pages.map(p => p.fileName)).toEqual(
+      INDEXABLE_PATHS.map(path =>
+        path === "/" ? "index.html" : `${path.replace(/^\/+/, "")}.html`
+      )
+    );
 
     const terms = pages.find(p => p.fileName === "terms.html")!.source;
     expect(terms).toContain("<title>Terms of Service - Stream Vy</title>");
@@ -521,13 +515,9 @@ describe("renderCatalogueSitemap", () => {
     const locations = Array.from(
       xml.matchAll(/<loc>([^<]+)<\/loc>/g)
     ).map(match => match[1]);
-    expect(locations.slice(0, INDEXABLE_PATHS.length)).toEqual([
-      "https://vy.example/",
-      "https://vy.example/vyteenda",
-      "https://vy.example/terms",
-      "https://vy.example/privacy",
-      "https://vy.example/dmca",
-    ]);
+    expect(locations.slice(0, INDEXABLE_PATHS.length)).toEqual(
+      INDEXABLE_PATHS.map(path => `https://vy.example${path === "/" ? "/" : path}`)
+    );
     expect(locations).toContain("https://vy.example/title/1");
   });
 
@@ -570,7 +560,7 @@ describe("prerenderTitlePages", () => {
     ]);
 
     expect(page.source).toContain(
-      "<title>Animals (2026) - Watch Free on Stream Vy</title>"
+      "<title>Animals (2026) - Stream Vy</title>"
     );
     expect(page.source).toContain(
       "Two friends go looking for a stolen elephant."
@@ -625,7 +615,7 @@ describe("prerenderTitlePages", () => {
     const [page] = prerenderTitlePages(template, "https://vy.example", [
       { ...animals, overview: "" },
     ]);
-    expect(page.source).toContain("Watch Animals (2026) free on Stream Vy");
+    expect(page.source).toContain("Animals (2026) on Stream Vy: synopsis, cast and where to watch");
     expect(page.source).not.toContain("Two friends");
   });
 });

@@ -49,13 +49,15 @@ function SectionHead({
 }
 
 export default function TitlePage() {
-  const [, navigate] = useLocation();
+  const [location, navigate] = useLocation();
   const params = useParams();
   const id = params?.id ?? "";
   const search = useSearch();
   const routeQuery = useMemo(() => new URLSearchParams(search || ""), [search]);
   const kind: "movie" | "tv" =
-    routeQuery.get("type") === "tv" ? "tv" : "movie";
+    location.startsWith("/show/") || routeQuery.get("type") === "tv"
+      ? "tv"
+      : "movie";
   /*
    * Resume targeting, carried in the URL by the Continue Watching shelf (and
    * by any other caller that opens a series at a known episode). Every click
@@ -210,11 +212,12 @@ export default function TitlePage() {
         description: meta.movie.synopsis || undefined,
         image: meta.movie.backdrop || meta.movie.poster || undefined,
         year: meta.movie.year,
+        mediaType: kind,
       });
     } else if (status === "missing") {
       publishWatchSeo(null);
     }
-  }, [status, meta]);
+  }, [status, meta, kind]);
 
   useEffect(() => () => resetWatchSeo(), []);
 
@@ -262,10 +265,7 @@ export default function TitlePage() {
 
   return (
     <div className="min-h-screen bg-[#070a14]">
-      <Navbar
-        view="home"
-        onNavigate={to => navigate(to === "home" ? "/" : `/?section=${to}`)}
-      />
+      <Navbar view="home" />
 
       {status === "loading" ? (
         <div aria-busy="true" aria-label="Loading title">

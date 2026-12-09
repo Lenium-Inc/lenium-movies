@@ -2,12 +2,14 @@ import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch, useLocation } from "wouter";
+import { Route, Switch, useLocation, useParams } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { useAuth } from "./context/AuthContext";
 import { useIdleLogout } from "./hooks/useIdleLogout";
 import Home from "./pages/Home";
+import { genreFilterOptions } from "./hooks/useCatalog";
+import { collectionBySlug, genreLabelFromSlug } from "./lib/collections";
 import { RouteSeo } from "./components/layout/RouteSeo";
 import { AppUpdatePrompt } from "./components/layout/AppUpdatePrompt";
 
@@ -28,6 +30,7 @@ const Dmca = lazy(() => import("./pages/Dmca"));
 const Privacy = lazy(() => import("./pages/Privacy"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 const Vyteenda = lazy(() => import("./pages/Vyteenda"));
+const About = lazy(() => import("./pages/About"));
 
 function RouteFallback() {
   return (
@@ -62,6 +65,94 @@ function SessionGuard() {
   return null;
 }
 
+function HomePage() {
+  return <Home />;
+}
+
+function MoviesPage() {
+  return (
+    <Home
+      initialView="movies"
+      pageHeading={{
+        eyebrow: "Browse the catalogue",
+        title: "Movies",
+        description:
+          "Every film in the catalogue, filterable by genre, year and rating. Open any title for its cast, synopsis and where-to-watch links.",
+      }}
+    />
+  );
+}
+
+function TvPage() {
+  return (
+    <Home
+      initialView="tv"
+      pageHeading={{
+        eyebrow: "Browse the catalogue",
+        title: "TV shows",
+        description:
+          "Series in the catalogue, with season and episode details. Open a show to see its synopsis, cast and where-to-watch links.",
+      }}
+    />
+  );
+}
+
+function TrendingPage() {
+  return (
+    <Home
+      initialView="trending"
+      pageHeading={{
+        eyebrow: "What people are opening",
+        title: "Trending",
+        description:
+          "The titles drawing the most attention in the catalogue right now, refreshed as viewing activity changes.",
+      }}
+    />
+  );
+}
+
+function GenresPage() {
+  return <Home initialView="genres" />;
+}
+
+function CollectionsPage() {
+  return <Home initialView="collections" />;
+}
+
+function GenrePage() {
+  const params = useParams<{ genre?: string }>();
+  const label = genreLabelFromSlug(params?.genre ?? "", genreFilterOptions);
+  if (!label || label === "All") return <NotFound />;
+  return (
+    <Home
+      initialView="movies"
+      initialGenre={label}
+      pageHeading={{
+        eyebrow: "Genre",
+        title: `${label} movies`,
+        description: `Films in the ${label.toLowerCase()} genre, with cast, synopsis and where-to-watch links for each title.`,
+      }}
+    />
+  );
+}
+
+function CollectionPage() {
+  const params = useParams<{ slug?: string }>();
+  const collection = collectionBySlug(params?.slug ?? "");
+  if (!collection) return <NotFound />;
+  return (
+    <Home
+      initialView="movies"
+      initialGenre={collection.genre}
+      pageHeading={{
+        eyebrow: "Collection",
+        title: collection.title,
+        description: collection.description,
+      }}
+    />
+  );
+}
+
 function Router() {
   return (
     <>
@@ -76,7 +167,15 @@ function Router() {
       <SessionGuard />
       <Suspense fallback={<RouteFallback />}>
         <Switch>
-          <Route path="/" component={Home} />
+          <Route path="/" component={HomePage} />
+          <Route path="/movies" component={MoviesPage} />
+          <Route path="/tv" component={TvPage} />
+          <Route path="/trending" component={TrendingPage} />
+          <Route path="/genres" component={GenresPage} />
+          <Route path="/genres/:genre" component={GenrePage} />
+          <Route path="/collections" component={CollectionsPage} />
+          <Route path="/collections/:slug" component={CollectionPage} />
+          <Route path="/about" component={About} />
           {/* `/hero` served a scratch design page with fifteen hardcoded fake
             titles, invented genre taxonomies and a raw `alert()` as its details
             view, on a public route with no auth guard. Removed rather than
@@ -96,6 +195,7 @@ function Router() {
           <Route path="/share/:token" component={ShareInvite} />
           <Route path="/watch/:id" component={WatchPage} />
           <Route path="/title/:id" component={TitlePage} />
+          <Route path="/show/:id" component={TitlePage} />
           {/*
             The account roster. Publicly routed, because the page itself is the
             gate: it renders a signed-out or not-allowed state rather than

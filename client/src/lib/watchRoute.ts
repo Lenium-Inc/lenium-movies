@@ -46,12 +46,13 @@ export function buildWatchPath(
 }
 
 /**
- * Build the canonical title-page path -- the movie window as a URL.
+ * Build the canonical title-page path -- the details view as a URL.
  *
- * Same invariant as the watch route: a film never carries a query, and the
- * kind rides as `type=tv` because a TMDB id means nothing without its media
- * type. One builder so the page, the cards and the wall can never disagree
- * about what a title's address is.
+ * A film lives at `/title/:id`; a series lives at `/show/:id`. The two path
+ * segments are the media type, so the URL is unambiguous without a query
+ * string. That matters for canonical tags and sitemaps: a TV page whose
+ * identity lived in `?type=tv` could not be represented as a clean static file,
+ * and a movie and a series that happen to share a TMDB id would collide.
  *
  * `resume` is the Continue Watching case. That shelf's whole promise is "pick
  * this back up", and routing it through the details page (which every click
@@ -66,8 +67,8 @@ export function buildTitlePath(
   resume?: { season?: number; episode?: number },
 ): string {
   if (mediaType !== "tv") return `/title/${tmdbId}`;
-  const base = `/title/${tmdbId}?type=tv`;
-  const season = resume?.season ?? 1;
-  const episode = resume?.episode ?? 1;
-  return `${base}&season=${season}&episode=${episode}`;
+  const params = new URLSearchParams();
+  params.set("season", String(resume?.season ?? 1));
+  params.set("episode", String(resume?.episode ?? 1));
+  return `/show/${tmdbId}?${params.toString()}`;
 }
