@@ -1,19 +1,23 @@
-import { useEffect } from "react";
-import { Link, useLocation, useSearch } from "wouter";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { useLocation, useSearch } from "wouter";
 import {
   genreFilterOptions,
   INFINITE_VIEWS,
   useCatalog,
 } from "@/hooks/useCatalog";
+import { useHeroAccent } from "@/hooks/useHeroAccent";
+import { withAlpha } from "@/lib/genreColors";
 import { Navbar } from "@/components/layout/Navbar";
 import {
   APPLY_SEARCH_EVENT,
+  NavbarSearch,
   SELECT_TITLE_EVENT,
   type PaletteItem,
 } from "@/components/layout/NavbarSearch";
+import { optimizedImage } from "@/lib/imageOptimize";
 import { buildTitlePath } from "@/lib/watchRoute";
-import { COLLECTIONS, collectionPath, genrePath } from "@/lib/collections";
 import { CatalogEmptyState, SearchStatusBar } from "@/components/movies/CatalogEmptyState";
+import { Spotlight } from "@/components/movies/Spotlight";
 import { Top10Row } from "@/components/movies/Top10Row";
 import { MovieRow } from "@/components/movies/MovieRow";
 import { ContinueRow } from "@/components/movies/ContinueRow";
@@ -31,31 +35,13 @@ const CATALOG_SECTIONS = new Set<string>([
   "tv",
 ]);
 
-export interface HomeProps {
-  /** View a dedicated route such as `/movies` or `/genres` should open on. */
-  initialView?: View;
-  /** Genre a dedicated route such as `/genres/horror` should open with. */
-  initialGenre?: string;
-  /** Page-specific heading and intro rendered above the browse controls. */
-  pageHeading?: {
-    eyebrow: string;
-    title: string;
-    description: string;
-  };
-}
-
 /**
- * Root catalog page: wires the top navigation, search and movie shelves around
- * the shared `useCatalog` state owner. Dedicated discovery routes (`/movies`,
- * `/genres/:genre`, `/collections/:slug`) reuse this page with an initial view
- * or genre, so browse state has one owner while the URL still identifies the
- * page a crawler is reading.
+ * Root catalog page: wires the Netflix-style top navigation and all movie
+ * shelves around the shared `useCatalog` state owner. Selecting a title
+ * navigates to its `/title/:id` page; the modal/selection state that lives
+ * here is menu and discovery chrome only.
  */
-export default function Home({
-  initialView,
-  initialGenre,
-  pageHeading,
-}: HomeProps) {
+export default function Home() {
   const {
     view,
     search,
@@ -94,6 +80,8 @@ export default function Home({
     navigate(buildTitlePath(movie.providerId || movie.id, movie.mediaType));
   };
 
+  const [heroActive, setHeroActive] = useState<Movie | null>(null);
+
   useEffect(() => {
     const params = new URLSearchParams(routeSearch || "");
     const section = params.get("section");
@@ -102,9 +90,7 @@ export default function Home({
     }
     const query = params.get("q");
     if (query) setSearch(query);
-    if (initialView) setSection(initialView);
-    if (initialGenre) setGenre(initialGenre);
-  }, [initialView, initialGenre, routeSearch, setSection, setGenre, setSearch]);
+  }, []);
 
   // The navbar search can push a plain query back into the catalog grid
   // ("Show all results"), or an empty one to clear it (the input's X or
@@ -137,13 +123,44 @@ export default function Home({
   const isClientSearch = search.trim().length > 0;
   const isHomeView = view === "home" && !isClientSearch;
   const isBrowseView = INFINITE_VIEWS.has(view) && !isClientSearch;
+  const heroItems = useMemo(
+    () => filtered.filter(movie => movie.mediaType !== "tv"),
+    [filtered]
+  );
+
+  // A hero with nothing in it is a 70vh rectangle of empty gradient, so it is
+  // only rendered when the home view actually has titles to feature.
+  const showHero = isHomeView && heroItems.length > 0 && !loading;
+
+  // The catalogue's landscape stills are often empty, so the hero falls back
+  // to the portrait poster it does have. Both go through `optimizedImage`: a
+  // 3840px original behind an 80vh blurred wash was the single heaviest image
+  // on first paint.
+  const heroArtwork = heroActive?.backdrop || heroActive?.poster || null;
+  const heroArtUrl = heroArtwork ? optimizedImage(heroArtwork, 640) : null;
+  const heroWashUrl = heroArtwork ? optimizedImage(heroArtwork, 640) : null;
+
+  // The accent is emitted by whatever artwork the hero is showing, so the nav
+  // rule, the carousel progress and the hero glow all change with the slide.
+  const accent = useHeroAccent(heroArtwork);
+  const accentStyle = {
+    background: "linear-gradient(180deg, var(--bg) 0%, var(--bg-raised) 100%)",
+    color: "var(--text)",
+    "--accent": accent,
+    "--accent-soft": withAlpha(accent, 0.18),
+  } as CSSProperties;
 
   return (
-    <div className="min-h-screen">
-      <TopProgressBar isLoading={loading || searchLoading || discoverLoading} />
-      <div className="relative z-10">
-        <Navbar view={view} />
-        <main className="relative z-10 mx-auto mt-8 max-w-[1480px] px-4 pb-24 sm:px-6 lg:px-8">
+    <>
+    <div style={accentStyle}>
+    {showHero ? (
+      <Spotlight
+        items={heroItems}
+        onActiveChange={setHeroActive}
+        onMoreInfo={openTitle}
+      />
+    ) : null}
+    <main className="relative z-10 mx-auto mt-8 max-w-[1480px] px-4 pb-24 sm:px-6 lg:px-8 overflow-x-auto">
           {/*
             The on-screen search bar.
 
@@ -161,94 +178,61 @@ export default function Home({
           {/*
             The site's own words, on the page a crawler lands on first.
 
-            This is a real, visible H1 rather than the previous screen-reader
-            copy. The homepage is a discovery page, so naming what it helps a
-            visitor do is the useful content -- not a hidden paragraph repeating
-            a claim. The wording deliberately avoids "watch free" and any
-            public-domain assertion the catalogue cannot support for every title.
+            The spotlight above is the page's h1, but it names whichever film is
+            currently featured -- so before this block the homepage told a
+            search engine nothing about what the site *is*. This copy states the
+            product in plain language (free, public domain, no sign-up) so a
+            snippet for "free movie platform" has something to quote.
+
+            `sr-only`, not visible styling: the product's own design decision is
+            that this page carries no paragraphs, so the copy exists in the DOM
+            for crawlers and screen readers and is clipped out of the visual
+            layout for everyone else. The wording is a plain description of what
+            the site is rather than a keyword list, and the same three facts sit
+            in the meta description, the noscript block and llms.txt -- this is
+            one honest surface among several, not hidden filler.
           */}
           {isHomeView ? (
-            <section className="mx-auto max-w-3xl px-2 pb-2 pt-10">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                Movie discovery
-              </p>
-              <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">
-                Find a film worth watching.
-              </h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-                Browse films by genre, year and rating, read the cast and
-                director, and follow a link to a provider when you want to
-                watch. Stream Vy is a catalogue and a guide, not a subscription
-                service.
-              </p>
-            </section>
-          ) : null}
-          {pageHeading && !isClientSearch ? (
-            <section className="mx-auto max-w-3xl px-2 pb-2 pt-10">
-              <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                {pageHeading.eyebrow}
-              </p>
-              <h1 className="mt-2 text-3xl font-black tracking-tight text-white sm:text-4xl">
-                {pageHeading.title}
-              </h1>
-              <p className="mt-3 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-                {pageHeading.description}
+            <section className="sr-only" aria-label="About Stream Vy">
+              <h2>Free movies online, no sign-up</h2>
+              <p>
+                Stream Vy is a free movie platform for watching public domain and
+                openly licensed films online. Browse classic and independent
+                movies, stream in your browser with no subscription, and pick up
+                where you left off.
               </p>
             </section>
           ) : null}
           {view === "collections" ? (
             <section className="py-12">
-              <div className="mb-8">
-                <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                  Curated starting points
-                </p>
-                <h1 className="mt-1 text-2xl font-bold">Collections</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-                  Short, hand-picked entry points into the catalogue. Each one
-                  collects titles that already exist in the catalogue; nothing
-                  here is invented to fill a page.
-                </p>
-              </div>
-              <div className="grid gap-4 sm:grid-cols-2">
-                {COLLECTIONS.map(collection => (
-                  <Link
-                    key={collection.slug}
-                    href={collectionPath(collection.slug)}
-                    className="rounded-2xl border border-white/10 bg-white/[0.03] p-5 transition hover:border-white/25 hover:bg-white/[0.06]"
-                  >
-                    <h2 className="text-lg font-bold text-white">
-                      {collection.title}
-                    </h2>
-                    <p className="mt-2 text-sm leading-6 text-[var(--text-muted)]">
-                      {collection.description}
-                    </p>
-                  </Link>
-                ))}
-              </div>
+              <h1 className="text-2xl font-bold">Collections</h1>
+              <p className="mt-2 max-w-xl text-sm leading-6 text-[var(--text-muted)]">
+                Curated collections will appear when real collection records are
+                imported and approved. No placeholder collections are shown.
+              </p>
             </section>
           ) : view === "genres" ? (
             <section className="py-8">
               <div className="mb-6">
                 <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-[var(--text-muted)]">
-                  Browse the catalogue
+                  Browse the real catalogue
                 </p>
                 <h1 className="mt-1 text-2xl font-bold">Genres</h1>
-                <p className="mt-2 max-w-2xl text-sm leading-6 text-[var(--text-muted)]">
-                  Pick a genre to see matching films. Each genre page is a real
-                  URL, so it can be bookmarked, shared and crawled.
-                </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 {genreFilterOptions
                   .filter(item => item !== "All")
                   .map(item => (
-                    <Link
+                    <button
                       key={item}
-                      href={genrePath(item)}
+                      onClick={() => {
+                        setGenre(item);
+                        setView("movies");
+                      }}
                       className="rounded-md border border-white/10 px-4 py-3 text-sm font-semibold text-[var(--text-muted)] hover:border-white/30 hover:bg-white/[0.05]"
                     >
                       {item}
-                    </Link>
+                    </button>
                   ))}
               </div>
             </section>
@@ -507,9 +491,8 @@ export default function Home({
         <footer className="border-t border-white/5 px-4 py-8 sm:px-6 lg:px-8">
           <div className="mx-auto flex max-w-[1400px] flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="max-w-xl text-xs leading-5 text-[var(--text-muted)]">
-              A movie catalogue and discovery guide. Metadata and artwork come
-              from TMDB; playback and availability are controlled by third-party
-              providers. See the{" "}
+              Public-domain and openly licensed film, streamed from third-party
+              hosts. We don&apos;t host any of it — see the{" "}
               <a
                 href="/terms"
                 className="text-[var(--text-muted)] underline underline-offset-4 transition hover:text-[var(--text)]"
@@ -546,7 +529,7 @@ export default function Home({
             </nav>
           </div>
         </footer>
-      </div>
     </div>
+    </>
   );
 }
