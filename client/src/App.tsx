@@ -2,35 +2,47 @@ import { lazy, Suspense } from "react";
 import { Toaster } from "@/components/ui/sonner";
 import { toast } from "sonner";
 import NotFound from "@/pages/NotFound";
-import { Route, Switch, useLocation, useParams } from "wouter";
+import { Route, Switch, useLocation } from "wouter";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { useAuth } from "./context/AuthContext";
 import { useIdleLogout } from "./hooks/useIdleLogout";
-import Home from "./pages/Home";
-import { genreFilterOptions } from "./hooks/useCatalog";
-import { collectionBySlug, genreLabelFromSlug } from "./lib/collections";
 import { RouteSeo } from "./components/layout/RouteSeo";
 import { AppUpdatePrompt } from "./components/layout/AppUpdatePrompt";
+import "./design/design.css";
 
 // Route-level code splitting. Home and NotFound stay eager: they are the
 // landing and catch-all, the two chunks every session touches. Everything
 // else — especially Watch, which drags the player, hls.js and dash.js —
 // loads only when its path is actually visited.
-const Profile = lazy(() => import("./pages/Profile"));
+const Profile = lazy(() => import("./design/pages/Profile"));
 const WatchPage = lazy(() => import("./pages/WatchGate"));
-const TitlePage = lazy(() => import("./pages/Title"));
-const MyList = lazy(() => import("./pages/MyList"));
+const TitlePage = lazy(() => import("./design/pages/Title"));
 const ShareInvite = lazy(() => import("./pages/ShareInvite"));
 const SharedList = lazy(() => import("./pages/SharedList"));
 const ProfilesPage = lazy(() => import("./pages/ProfilesPage"));
-const AuthPage = lazy(() => import("./pages/AuthPage"));
-const Terms = lazy(() => import("./pages/Terms"));
-const Dmca = lazy(() => import("./pages/Dmca"));
-const Privacy = lazy(() => import("./pages/Privacy"));
+const SignIn = lazy(() => import("./design/pages/SignIn"));
+const SignUp = lazy(() => import("./design/pages/SignUp"));
+const Legal = lazy(() => import("./design/pages/Legal"));
+const Dmca = lazy(() => import("./design/pages/Dmca"));
+const Downloads = lazy(() => import("./design/pages/Downloads"));
+
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
-const Vyteenda = lazy(() => import("./pages/Vyteenda"));
-const About = lazy(() => import("./pages/About"));
+const Vyteenda = lazy(() => import("./design/pages/Vyteenda"));
+const About = lazy(() => import("./design/pages/About"));
+
+// Relaunch design (client/src/design). Each screen mirrors a handoff frame.
+const Landing = lazy(() => import("./design/pages/Landing"));
+const DesignHome = lazy(() => import("./design/pages/Home"));
+const Explore = lazy(() => import("./design/pages/Explore"));
+const Trending = lazy(() => import("./design/pages/Trending"));
+const Shows = lazy(() => import("./design/pages/Shows"));
+const Genres = lazy(() => import("./design/pages/Genres"));
+const GenreDetail = lazy(() => import("./design/pages/GenreDetail"));
+const Collections = lazy(() => import("./design/pages/Collections"));
+const CollectionDetail = lazy(() => import("./design/pages/CollectionDetail"));
+const DesignMyList = lazy(() => import("./design/pages/MyList"));
+const Search = lazy(() => import("./design/pages/Search"));
 
 function RouteFallback() {
   return (
@@ -65,92 +77,10 @@ function SessionGuard() {
   return null;
 }
 
-function HomePage() {
-  return <Home />;
-}
-
-function MoviesPage() {
-  return (
-    <Home
-      initialView="movies"
-      pageHeading={{
-        eyebrow: "Browse the catalogue",
-        title: "Movies",
-        description:
-          "Every film in the catalogue, filterable by genre, year and rating. Open any title for its cast, synopsis and where-to-watch links.",
-      }}
-    />
-  );
-}
-
-function TvPage() {
-  return (
-    <Home
-      initialView="tv"
-      pageHeading={{
-        eyebrow: "Browse the catalogue",
-        title: "TV shows",
-        description:
-          "Series in the catalogue, with season and episode details. Open a show to see its synopsis, cast and where-to-watch links.",
-      }}
-    />
-  );
-}
-
-function TrendingPage() {
-  return (
-    <Home
-      initialView="trending"
-      pageHeading={{
-        eyebrow: "What people are opening",
-        title: "Trending",
-        description:
-          "The titles drawing the most attention in the catalogue right now, refreshed as viewing activity changes.",
-      }}
-    />
-  );
-}
-
-function GenresPage() {
-  return <Home initialView="genres" />;
-}
-
-function CollectionsPage() {
-  return <Home initialView="collections" />;
-}
-
-function GenrePage() {
-  const params = useParams<{ genre?: string }>();
-  const label = genreLabelFromSlug(params?.genre ?? "", genreFilterOptions);
-  if (!label || label === "All") return <NotFound />;
-  return (
-    <Home
-      initialView="movies"
-      initialGenre={label}
-      pageHeading={{
-        eyebrow: "Genre",
-        title: `${label} movies`,
-        description: `Films in the ${label.toLowerCase()} genre, with cast, synopsis and where-to-watch links for each title.`,
-      }}
-    />
-  );
-}
-
-function CollectionPage() {
-  const params = useParams<{ slug?: string }>();
-  const collection = collectionBySlug(params?.slug ?? "");
-  if (!collection) return <NotFound />;
-  return (
-    <Home
-      initialView="movies"
-      initialGenre={collection.genre}
-      pageHeading={{
-        eyebrow: "Collection",
-        title: collection.title,
-        description: collection.description,
-      }}
-    />
-  );
+function RootPage() {
+  const { user, isLoading } = useAuth();
+  if (isLoading) return <Landing />;
+  return user ? <DesignHome /> : <Landing />;
 }
 
 function Router() {
@@ -167,25 +97,30 @@ function Router() {
       <SessionGuard />
       <Suspense fallback={<RouteFallback />}>
         <Switch>
-          <Route path="/" component={HomePage} />
-          <Route path="/movies" component={MoviesPage} />
-          <Route path="/tv" component={TvPage} />
-          <Route path="/trending" component={TrendingPage} />
-          <Route path="/genres" component={GenresPage} />
-          <Route path="/genres/:genre" component={GenrePage} />
-          <Route path="/collections" component={CollectionsPage} />
-          <Route path="/collections/:slug" component={CollectionPage} />
+          <Route path="/" component={RootPage} />
+          <Route path="/movies" component={Explore} />
+          <Route path="/tv" component={Shows} />
+          <Route path="/trending" component={Trending} />
+          <Route path="/genres" component={Genres} />
+          <Route path="/genres/:genre" component={GenreDetail} />
+          <Route path="/collections" component={Collections} />
+          <Route path="/collections/:slug" component={CollectionDetail} />
           <Route path="/about" component={About} />
           {/* `/hero` served a scratch design page with fifteen hardcoded fake
             titles, invented genre taxonomies and a raw `alert()` as its details
             view, on a public route with no auth guard. Removed rather than
             hidden: it looked like the real product and was not. */}
           <Route path="/profiles" component={ProfilesPage} />
-          <Route path="/login" component={() => <AuthPage mode="login" />} />
-          <Route path="/signup" component={() => <AuthPage mode="signup" />} />
+          <Route path="/login" component={SignIn} />
+          <Route path="/signup" component={SignUp} />
           <Route path="/profile" component={Profile} />
-          <Route path="/my-list" component={MyList} />
+          <Route path="/list" component={DesignMyList} />
+          <Route path="/my-list" component={DesignMyList} />
+          <Route path="/explore" component={Explore} />
+          <Route path="/shows" component={Shows} />
+          <Route path="/search" component={Search} />
           <Route path="/vyteenda" component={Vyteenda} />
+          <Route path="/downloads" component={Downloads} />
           {/* Canonical invite link shape, plus the `/list/share/...` prefix that
             links minted outside this app (and older share messages) use. Both
             resolve to the same public page, which reads the token itself. */}
@@ -204,8 +139,8 @@ function Router() {
             its own server-side decision regardless of what this route allows.
           */}
           <Route path="/admin/users" component={AdminUsers} />
-          <Route path="/terms" component={Terms} />
-          <Route path="/privacy" component={Privacy} />
+          <Route path="/terms" component={Legal} />
+          <Route path="/privacy" component={Legal} />
           <Route path="/dmca" component={Dmca} />
           <Route path="/404" component={NotFound} />
           <Route component={NotFound} />

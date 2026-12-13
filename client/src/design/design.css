@@ -1,0 +1,310 @@
+/* =============================================================================
+   StreamVy relaunch design system.
+
+   Source of truth: the streamvy-design handoff (design.css + screens/*.html).
+   Rules are scoped under `.p` — the page root every redesigned screen renders —
+   so the legacy Tailwind shell of not-yet-migrated routes is never touched by
+   these globals. Do not add hex values outside the palette:
+   ground #0A0A0B · text #F2EFE9 · muted #9B958C · accent #FF4D2E · surface
+   #222124 · hairline #1E1D20 · outline #5A565D · knob #3A363D.
+   ========================================================================== */
+.p {
+  font-family: Archivo, sans-serif;
+  background: #0a0a0b;
+  color: #f2efe9;
+  box-sizing: border-box;
+  -webkit-font-smoothing: antialiased;
+  min-height: 100vh;
+}
+.p *,
+.p *::before,
+.p *::after {
+  box-sizing: border-box;
+}
+.p .d {
+  font-weight: 800;
+  letter-spacing: -0.035em;
+}
+.p a {
+  color: #9b958c;
+  text-decoration: none;
+  transition: color 0.2s;
+}
+.p a:hover {
+  color: #f2efe9;
+}
+.p button {
+  font: 600 15px Archivo, sans-serif;
+  cursor: pointer;
+  transition: transform 0.15s, background 0.2s, opacity 0.2s;
+  color: inherit;
+}
+.p button:hover {
+  transform: translateY(-1px);
+}
+.p .btn {
+  border: 0;
+  border-radius: 6px;
+  padding: 0 22px;
+  height: 48px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  text-decoration: none;
+}
+.p .pri {
+  background: #f2efe9;
+  color: #0a0a0b;
+}
+.p .sec {
+  background: #222124;
+  color: #f2efe9;
+}
+.p .acc {
+  background: #ff4d2e;
+  color: #0a0a0b;
+}
+.p .hd {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  padding: 22px 56px;
+}
+.p .ib {
+  width: 44px;
+  height: 44px;
+  border: 0;
+  background: none;
+  color: #f2efe9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  padding: 0;
+}
+.p .cb {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  border: 1.5px solid #5a565d;
+  background: none;
+  color: #f2efe9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+.p .cb.f {
+  background: #f2efe9;
+  color: #0a0a0b;
+  border-color: #f2efe9;
+}
+.p .pt {
+  aspect-ratio: 2 / 3;
+  border-radius: 6px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  font-weight: 800;
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  box-sizing: border-box;
+  color: transparent;
+  position: relative;
+  transition: aspect-ratio 0.35s, color 0.2s;
+  overflow: hidden;
+  background: #222124;
+}
+.p .pt:hover,
+.p .it:hover .pt,
+.p .it.on .pt {
+  color: #fff;
+}
+.p .hi {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.p .row {
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+}
+.p .it {
+  flex: 1 1 0;
+  min-width: 0;
+  transition: flex 0.35s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.p .it:hover,
+.p .it.on {
+  flex: 2.6;
+}
+.p .it:hover .pt,
+.p .it.on .pt {
+  aspect-ratio: 16 / 9;
+}
+.p .nm {
+  display: none;
+}
+.p .pv,
+.p .tr {
+  display: none;
+}
+.p .it:hover .nm,
+.p .it.on .nm {
+  display: none;
+}
+.p .it:hover .pv,
+.p .it.on .pv {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 12px;
+  width: 100%;
+}
+.p .pt > * {
+  position: relative;
+  z-index: 1;
+}
+.p .it:hover .pt::after,
+.p .it.on .pt::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  background: linear-gradient(#0000 40%, #000b);
+}
+.p .tr {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 3px;
+  background: #ff4d2e;
+  animation: run 20s linear infinite;
+  z-index: 2;
+}
+.p .it:hover .tr,
+.p .it.on .tr {
+  display: block;
+}
+.p .k {
+  font-size: 12px;
+  letter-spacing: 0.16em;
+  color: #9b958c;
+  margin: 0 0 8px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+.p h2 {
+  font-weight: 600;
+  font-size: 16px;
+  margin: 0 0 14px;
+  color: #d8d3cb;
+}
+.p .s {
+  height: 44px;
+  padding: 0 14px;
+  border-radius: 6px;
+  border: 0;
+  background: #222124;
+  color: #f2efe9;
+  font: 500 15px Archivo, sans-serif;
+  appearance: none;
+}
+.p .ln {
+  border-bottom: 1px solid #1e1d20;
+}
+.p .pn .ln {
+  border-color: #ffffff22;
+}
+.p .tg {
+  width: 44px;
+  height: 26px;
+  border-radius: 13px;
+  background: #3a363d;
+  position: relative;
+  border: 0;
+  padding: 0;
+  flex: none;
+}
+.p .tg i {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #f2efe9;
+  transition: left 0.2s;
+}
+.p .tg.on {
+  background: #ff4d2e;
+}
+.p .tg.on i {
+  left: 21px;
+}
+.p .eq {
+  display: inline-flex;
+  gap: 2px;
+  align-items: flex-end;
+  height: 14px;
+}
+.p .eq i {
+  width: 3px;
+  background: #ff4d2e;
+  animation: eq 0.9s ease-in-out infinite;
+}
+.p .eq i:nth-child(2) {
+  animation-delay: 0.2s;
+}
+.p .eq i:nth-child(3) {
+  animation-delay: 0.4s;
+}
+
+/* Fills a poster tile with its artwork. */
+.p .pt img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.p .sv-scroll-x {
+  display: flex;
+  gap: 14px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+.p .sv-scroll-x::-webkit-scrollbar {
+  display: none;
+}
+
+@keyframes run {
+  from {
+    width: 0;
+  }
+  to {
+    width: 100%;
+  }
+}
+@keyframes drift {
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-50%);
+  }
+}
+@keyframes eq {
+  0%,
+  100% {
+    height: 4px;
+  }
+  50% {
+    height: 14px;
+  }
+}
