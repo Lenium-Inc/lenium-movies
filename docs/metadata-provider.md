@@ -55,3 +55,28 @@ There is no silent fixture fallback. When TMDB is unreachable, the endpoint
 serves the persisted `media_items` cache and the UI shows the cached state. A
 future second metadata provider must implement the same normalized contract,
 preserve its own external IDs, and be approved for the intended use first.
+
+## Edge enrichment (trailer + title page)
+
+The Cloudflare Worker serving the account API also answers TMDB enrichment
+directly (`cf/api-worker.ts` and `cf/worker.ts` dispatch these, both keyed to a
+`TMDB_API_KEY` secret), so the title page no longer depends on the static
+snapshot alone:
+
+- `GET /api/trailer?title=&year=&type=` or `?id=` — best official YouTube
+  trailer, ranked server-side (official English trailer first, teaser fallback).
+  Answers the frontend's `TrailerInfo` shape or `{"trailer": null}`.
+  Implementation: `api/trailer.ts`.
+- `GET /api/enrich?title=&year=&type=` or `?id=` — backdrop, overview, director,
+  cast, runtime, score, country, language, imdb id, a ranked trailer and a TMDB
+  `similar` seeds list. Implementation: `api/enrich.ts`, answered as
+  `{"enrichment": ...}`.
+
+Both are edge-cached (`s-maxage=86400`), so a repeat title is answered without a
+TMDB round trip. The key stays server-side on the worker. The browser calls
+`lookupEnrichmentApi` (`client/src/services/enrichment.ts`) with a title/year on
+the same proxy origin as `fetchTrailer` (`streamvyProxyUrl`), and merges the
+answer into the catalogue record in `client/src/services/meta.ts`; a null answer
+falls back to the static snapshot and then to MovieBox's own cover. The
+catalogue's `subject.trailer.videoAddress.url` is a native MP4 trailer on
+`macdn.aoneroom.com` that the media relay can serve directly.

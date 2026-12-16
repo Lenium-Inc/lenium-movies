@@ -22,6 +22,10 @@ import {
   type MovieBoxSubject,
 } from "@/services/streamvy";
 import {
+  lookupEnrichmentApi,
+  type EnrichmentRecord,
+} from "@/services/enrichment";
+import {
   tmdbEnabled,
   tmdbHomeSections,
   tmdbTitleDetails,
@@ -310,6 +314,61 @@ async function tmdbSimilarTitles(
 }
 
 /**
+ * Fill a catalogue movie with the unified API's enrichment record.
+ *
+ * Every field the API answers and the `Movie` type can carry is merged in, but
+ * only when the API actually answered it -- a null stays null rather than
+ * clobbering a value the catalogue already had. The catalogue's own subject id
+ * and slug are preserved, because they are the identity the routes key on.
+ */
+function mergeEnrichment(
+  movie: Movie,
+  enrichment: EnrichmentRecord
+): Movie {
+  return {
+    ...movie,
+    ...(enrichment.backdrop_url ? { backdrop: enrichment.backdrop_url } : {}),
+    ...(enrichment.overview ? { synopsis: enrichment.overview } : {}),
+    ...(enrichment.director ? { director: enrichment.director } : {}),
+    ...(enrichment.cast.length > 0 ? { cast: enrichment.cast } : {}),
+    ...(enrichment.runtime ? { runtime: enrichment.runtime } : {}),
+    ...(enrichment.vote_average ? { score: enrichment.vote_average } : {}),
+    ...(enrichment.country ? { country: enrichment.country } : {}),
+    ...(enrichment.language ? { language: enrichment.language } : {}),
+    ...(enrichment.media_type === "tv"
+      ? {
+          seasons: movie.seasons ?? 1,
+          episodes_per_season: movie.episodes_per_season ?? 1,
+        }
+      : {}),
+  };
+}
+
+/**
+ * The API's similar seeds as the title page's neighbour wall.
+ *
+ * Seeds carry a TMDB id, so a picked neighbour can be opened even when the
+ * route normally keys on a MovieBox slug -- the watch path accepts either.
+ */
+function similarFromSeeds(
+  seeds: EnrichmentRecord["similar"],
+  mediaType: "movie" | "tv"
+): SimilarItem[] {
+  return (seeds ?? [])
+    .filter(seed => seed.tmdb_id && seed.title)
+    .slice(0, 12)
+    .map(seed => ({
+      providerId: seed.tmdb_id,
+      mediaType: seed.media_type || mediaType,
+      title: seed.title,
+      year: seed.year ?? null,
+      poster: seed.poster_url || null,
+      score: seed.vote_average ?? null,
+      synopsis: "",
+    }));
+}
+
+/**
  * Full metadata plus a similar-titles wall, without resolving a stream.
  *
  * `handle` is the detail slug (the route param); a subject id works only when
@@ -323,8 +382,22 @@ export async function fetchMovieMeta(
   try {
     const detail = await getDetail(handle);
     const movie = mapDetail(detail, kind, handle);
-    const similar = await similarTitles(detail, movie.mediaType);
-    return { movie, similar };
+
+    // The unified media API serves a current TMDB enrichment record. Fill the
+    // movie from it first (backdrop, director, cast, runtime, score) and use
+    // its similar seeds for the wall; both are more current than the build-time
+    // snapshot and the derived shelf wall.
+    const enrichment = await lookupEnrichmentApi(movie.title, {
+      year: movie.year,
+      mediaType: movie.mediaType,
+    });
+    const movieWithEnrichment = enrichment
+      ? mergeEnrichment(movie, enrichment)
+      : movie;
+    const similar = enrichment
+      ? similarFromSeeds(enrichment.similar, movie.mediaType)
+      : await similarTitles(detail, movieWithEnrichment.mediaType);
+    return { movie: movieWithEnrichment, similar };
   } catch {
     // A numeric handle is a TMDB id from the fallback catalogue. Anything else
     // (a MovieBox slug or a 19-digit subject id) has no TMDB record to ask for.

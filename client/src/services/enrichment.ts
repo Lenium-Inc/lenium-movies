@@ -23,11 +23,17 @@
  * `client/public/data/streamvy-catalog.json`. The browser fetches that file and
  * indexes it. One request, no key, no rate limit, no runtime join.
  *
- * Everything here is fail-soft. A missing file, a 404 from the SPA rewrite, a
- * truncated payload or an id that was never exported all resolve to `null`, so
- * a stale or absent snapshot degrades to Streamvy's own cover rather than
- * blanking a page.
+ * Where the proxy origin answers `/api/enrich` (the Cloudflare Worker route in
+ * `api/enrich.ts`, which carries TMDB server-side), that live answer is
+ * preferred over the snapshot: the snapshot is a build-time export, the worker
+ * is current and edge-cached. When the route is unreachable or the title is not
+ * found there, the snapshot is the fallback. Both stay fail-soft
+ * -- a missing file, a 404, a truncated payload or an id that was never
+ * exported all resolve to `null`, so a stale or absent source degrades to
+ * Streamvy's own cover rather than blanking a page.
  */
+
+import { streamvyProxyUrl } from "@/services/streamvy";
 
 /** The trailer TMDB named, when the exporter found a framable one. */
 export interface EnrichmentTrailer {
@@ -167,6 +173,49 @@ export function peekEnrichment(
  */
 export function warmEnrichment(): Promise<Record<string, EnrichmentRecord>> {
   return loadSnapshot();
+}
+
+/**
+ * One live enrichment lookup against the proxy origin's `/api/enrich`.
+ *
+ * The route holds the TMDB key server-side, so the browser only sends a title
+ * (or a numeric TMDB id) and receives the enrichment record. It is addressed on
+ * the same proxy origin as `fetchTrailer` (`/api/trailer`), so the two are one
+ * edge worker, not two services. Prefer this over the static snapshot: it is
+ * current, edge-cached, and it covers titles exported before the snapshot was
+ * last regenerated. Every failure -- network, 404, a title TMDB does not index
+ * -- returns `null` so the caller falls back to the snapshot and then to
+ * MovieBox's own cover.
+ */
+export async function lookupEnrichmentApi(
+  title: string,
+  opts: { year?: number | null; mediaType?: "movie" | "tv"; tmdbId?: string | number } = {}
+): Promise<EnrichmentRecord | null> {
+  const trimmed = (title ?? "").trim();
+  const tmdbId = opts.tmdbId == null ? "" : String(opts.tmdbId).trim();
+  if (!trimmed && !/^\d+$/.test(tmdbId)) return null;
+
+  const params = new URLSearchParams({
+    type: opts.mediaType === "tv" ? "tv" : "movie",
+  });
+  if (/^\d+$/.test(tmdbId)) {
+    params.set("id", tmdbId);
+  } else {
+    params.set("title", trimmed);
+    if (opts.year) params.set("year", String(opts.year));
+  }
+
+  try {
+    const response = await fetch(`${streamvyProxyUrl("/enrich")}?${params.toString()}`, {
+      headers: { Accept: "application/json" },
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { enrichment?: EnrichmentRecord | null };
+    return payload.enrichment ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /**

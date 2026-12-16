@@ -2,13 +2,13 @@ import { useIsMobile } from "@/hooks/useMobile";
 import { Brand } from "../Layout";
 import { Btn } from "../ui";
 
-const DRIFT: { title: string; color: string }[] = [
-  { title: "Avengers: Doomsday", color: "#1F3A2E" },
-  { title: "Dune: Part Three", color: "#5A3E1B" },
-  { title: "Clayface", color: "#4A1D22" },
-  { title: "Bad Day", color: "#1D4A52" },
-  { title: "Wildwood", color: "#2B3560" },
-  { title: "How to Rob a Bank", color: "#4A2B55" },
+const DRIFT: { title: string; color: string; poster?: string }[] = [
+  { title: "Avengers: Doomsday", color: "#1F3A2E", poster: "/posters/avengers-doomsday.jpg" },
+  { title: "Dune: Part Three", color: "#5A3E1B", poster: "/posters/dune-part-three.jpg" },
+  { title: "Clayface", color: "#4A1D22", poster: "/posters/clayface.jpg" },
+  { title: "Bad Day", color: "#1D4A52", poster: "/posters/bad-day.jpg" },
+  { title: "Wildwood", color: "#2B3560", poster: "/posters/wildwood.jpg" },
+  { title: "How to Rob a Bank", color: "#4A2B55", poster: "/posters/how-to-rob-a-bank.jpg" },
 ];
 
 function DriftColumns({
@@ -55,14 +55,19 @@ function DriftColumns({
               <div
                 key={`${offset}-${i}`}
                 className="pt"
-                style={{
-                  background: item.color,
-                  fontSize,
-                  padding,
-                  width,
-                }}
-              >
-                {item.title}
+style={{
+              backgroundImage: item.poster
+                ? `url("${item.poster}")`
+                : `linear-gradient(135deg, ${item.color} 0%, ${item.color} 100%)`,
+              backgroundSize: "cover",
+              backgroundPosition: "center",
+              color: "transparent",
+              fontSize,
+              padding,
+              width,
+            }}
+            >
+              {item.title}
               </div>
             );
           })}

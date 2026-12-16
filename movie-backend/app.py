@@ -3040,6 +3040,41 @@ def _admin_emails() -> set[str]:
 
 
 @app.route("/api/admin/system/metrics", methods=["GET", "OPTIONS"])
+
+# Home shelf data route
+@app.route('/home')
+def home_shelf():
+    '''Home shelf data endpoint for the frontend catalogue'''
+    import json
+    from flask import jsonify
+    
+    # Try to load from movies.json
+    try:
+        with open('movies.json') as f:
+            movies = json.load(f)
+        # Create shelf data from first 10 movies
+        trending = movies[:5]
+        popular = movies[5:10]
+        
+        shelves = [
+            {
+                'name': 'Trending Movies',
+                'mediaType': 'movie',
+                'genres': ['Action', 'Crime', 'Drama'],
+                'movies': trending
+            },
+            {
+                'name': 'Popular Movies',
+                'mediaType': 'movie',
+                'genres': ['Comedy', 'Drama', 'Family'],
+                'movies': popular
+            }
+        ]
+        
+        return jsonify({'sections': shelves})
+    except Exception as e:
+        return jsonify({'error': str(e)}), 500
+
 def api_admin_metrics():
     if request.method == "OPTIONS":
         return ("", 204)

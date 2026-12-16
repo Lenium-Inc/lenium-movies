@@ -13,6 +13,7 @@
 import accountHandler from "../api/[...path]";
 import androidVersionHandler from "../api/android-version";
 import trailerHandler from "../api/trailer";
+import enrichHandler from "../api/enrich";
 import streamProxyHandler from "../api/proxy/stream";
 import downloadProxyHandler from "../api/proxy/download";
 import { runNodeHandler } from "./adapter";
@@ -62,6 +63,7 @@ export default {
     try {
       if (pathname === "/api/image") return await handleImage(request);
       if (pathname === "/api/trailer") return await trailerHandler(request);
+      if (pathname === "/api/enrich") return await enrichHandler(request);
       if (pathname === "/api/android-version") {
         return await androidVersionHandler(request);
       }
