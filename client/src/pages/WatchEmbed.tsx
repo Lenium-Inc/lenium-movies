@@ -22,9 +22,6 @@ interface WatchMeta {
   tmdbId: string;
 }
 
-const FRAME_SANDBOX =
-  "allow-scripts allow-same-origin allow-presentation allow-popups allow-popups-to-escape-sandbox allow-forms";
-
 function positiveInt(value: string | null, fallback: number): number {
   const parsed = Number.parseInt(value || "", 10);
   return Number.isFinite(parsed) && parsed > 0 ? parsed : fallback;
@@ -263,7 +260,6 @@ export default function WatchEmbed() {
                 className="absolute inset-0 h-full w-full"
                 allow={EMBED_ALLOW}
                 allowFullScreen
-                sandbox={FRAME_SANDBOX}
                 referrerPolicy="origin"
                 onLoad={() => setFrameLoaded(true)}
               />
