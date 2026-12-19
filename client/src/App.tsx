@@ -16,7 +16,7 @@ import "./design/design.css";
 // else — especially Watch, which drags the player, hls.js and dash.js —
 // loads only when its path is actually visited.
 const Profile = lazy(() => import("./design/pages/Profile"));
-const WatchPage = lazy(() => import("./pages/WatchGate"));
+const WatchPage = lazy(() => import("./pages/WatchRoute"));
 const TitlePage = lazy(() => import("./design/pages/Title"));
 const ShareInvite = lazy(() => import("./pages/ShareInvite"));
 const SharedList = lazy(() => import("./pages/SharedList"));

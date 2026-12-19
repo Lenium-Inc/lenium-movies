@@ -3,6 +3,7 @@ import { useLocation, useParams, useSearch } from "wouter";
 import { fetchMovieMeta, type MovieMeta } from "@/services/meta";
 import { savedListIds, subscribeList, toggleListSave } from "@/services/lists";
 import { optimizedImage } from "@/lib/imageOptimize";
+import { ExternalWatchLinks } from "@/components/ExternalWatchLinks";
 import { buildTitlePath, buildWatchPath } from "@/lib/watchRoute";
 import { useIsMobile } from "@/hooks/useMobile";
 import { BottomTabs, MobileTopBar, SiteHeader } from "../Layout";
@@ -28,14 +29,18 @@ export default function Title() {
   const search = useSearch();
   const query = useMemo(() => new URLSearchParams(search || ""), [search]);
   const kind: "movie" | "tv" =
-    location.startsWith("/show/") || query.get("type") === "tv" ? "tv" : "movie";
+    location.startsWith("/show/") || query.get("type") === "tv"
+      ? "tv"
+      : "movie";
 
   const resumeSeason = Number.parseInt(query.get("season") ?? "", 10);
   const resumeEpisode = Number.parseInt(query.get("episode") ?? "", 10);
   const initialSeason = Number.isFinite(resumeSeason) ? resumeSeason : 1;
 
   const [meta, setMeta] = useState<MovieMeta | null>(null);
-  const [status, setStatus] = useState<"loading" | "ready" | "missing">("loading");
+  const [status, setStatus] = useState<"loading" | "ready" | "missing">(
+    "loading"
+  );
   const [saved, setSaved] = useState(false);
   const [season, setSeason] = useState(initialSeason);
   const [muted, setMuted] = useState(true);
@@ -49,7 +54,7 @@ export default function Title() {
     setStatus("loading");
     setMeta(null);
     void fetchMovieMeta(id, kind)
-      .then((result) => {
+      .then(result => {
         if (!active) return;
         if (!result) {
           setStatus("missing");
@@ -67,19 +72,21 @@ export default function Title() {
   }, [id, kind]);
 
   useEffect(() => {
-    const refresh = () => setSaved(meta ? savedListIds().includes(meta.movie.id) : false);
+    const refresh = () =>
+      setSaved(meta ? savedListIds().includes(meta.movie.id) : false);
     refresh();
     return subscribeList(refresh);
   }, [meta]);
 
   const movie = meta?.movie ?? null;
   const similar = meta?.similar ?? [];
-  const art = movie
-    ? optimizedImage(movie.backdrop || movie.poster, 1280)
-    : "";
+  const art = movie ? optimizedImage(movie.backdrop || movie.poster, 1280) : "";
   const episodesPerSeason = movie?.episodes_per_season ?? 12;
   const episodeCount = Math.min(Math.max(episodesPerSeason, 1), 24);
-  const episodes = Array.from({ length: episodeCount }, (_, index) => index + 1);
+  const episodes = Array.from(
+    { length: episodeCount },
+    (_, index) => index + 1
+  );
 
   const play = () => {
     if (!movie) return;
@@ -88,7 +95,7 @@ export default function Title() {
         mediaType: movie.mediaType,
         season: movie.mediaType === "tv" ? season : undefined,
         episode: movie.mediaType === "tv" ? resumeEpisode || 1 : undefined,
-      }),
+      })
     );
   };
 
@@ -112,7 +119,9 @@ export default function Title() {
   const metaLine = movie
     ? [
         movie.year,
-        movie.runtime ? `${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}m` : null,
+        movie.runtime
+          ? `${Math.floor(movie.runtime / 60)}h ${movie.runtime % 60}m`
+          : null,
         movie.genre?.[0],
         movie.score ? `★ ${movie.score.toFixed(2)}` : null,
       ]
@@ -137,7 +146,10 @@ export default function Title() {
       ) : status === "missing" || !movie ? (
         <div style={{ padding: mobile ? "48px 16px" : "64px 56px" }}>
           <div className="k">NOT IN THE CATALOGUE</div>
-          <h1 className="d" style={{ fontSize: mobile ? 30 : 44, margin: "0 0 16px" }}>
+          <h1
+            className="d"
+            style={{ fontSize: mobile ? 30 : 44, margin: "0 0 16px" }}
+          >
             That title isn’t here.
           </h1>
           <Btn variant="sec" onClick={() => navigate("/")}>
@@ -177,22 +189,32 @@ export default function Title() {
                   }}
                 />
               ) : null}
-              <span className="k" style={{ position: "absolute", left: 20, top: 18, margin: 0 }}>
+              <span
+                className="k"
+                style={{ position: "absolute", left: 20, top: 18, margin: 0 }}
+              >
                 TRAILER
               </span>
               <button
                 type="button"
                 className="cb"
                 aria-label={muted ? "Unmute" : "Mute"}
-                onClick={() => setMuted((value) => !value)}
-                style={{ position: "absolute", right: 20, bottom: 20, background: "#0A0A0B99" }}
+                onClick={() => setMuted(value => !value)}
+                style={{
+                  position: "absolute",
+                  right: 20,
+                  bottom: 20,
+                  background: "#0A0A0B99",
+                }}
               >
                 <Icon name={muted ? "MUTE" : "SND"} size={18} />
               </button>
             </div>
 
             <div>
-              <div className="k">{movie.mediaType === "tv" ? "SERIES" : "FILM"}</div>
+              <div className="k">
+                {movie.mediaType === "tv" ? "SERIES" : "FILM"}
+              </div>
               <h1
                 className="d"
                 style={{
@@ -203,28 +225,63 @@ export default function Title() {
               >
                 {movie.title}
               </h1>
-              <div style={{ color: "#9B958C", marginBottom: 18 }}>{metaLine}</div>
+              <div style={{ color: "#9B958C", marginBottom: 18 }}>
+                {metaLine}
+              </div>
               {movie.synopsis ? (
-                <p style={{ fontSize: mobile ? 15 : 17, lineHeight: 1.6, margin: "0 0 26px" }}>
+                <p
+                  style={{
+                    fontSize: mobile ? 15 : 17,
+                    lineHeight: 1.6,
+                    margin: "0 0 26px",
+                  }}
+                >
                   {movie.synopsis}
                 </p>
               ) : null}
 
-              <div style={{ display: "flex", gap: 12, marginBottom: 32, flexWrap: "wrap" }}>
+              <div
+                style={{
+                  display: "flex",
+                  gap: 12,
+                  marginBottom: 32,
+                  flexWrap: "wrap",
+                }}
+              >
                 <Btn variant="pri" onClick={play}>
                   <Icon name="PLAY" size={18} />
-                  {movie.mediaType === "tv" ? `Play S${season} E${resumeEpisode || 1}` : "Play"}
+                  {movie.mediaType === "tv"
+                    ? `Play S${season} E${resumeEpisode || 1}`
+                    : "Play"}
                 </Btn>
-                <Btn variant="sec" icon={saved ? "CHK" : "PLUS"} onClick={toggle}>
+                <Btn
+                  variant="sec"
+                  icon={saved ? "CHK" : "PLUS"}
+                  onClick={toggle}
+                >
                   My List
                 </Btn>
-                <Btn variant="sec" icon="DL" onClick={() => navigate("/downloads")}>
+                <Btn
+                  variant="sec"
+                  icon="DL"
+                  onClick={() => navigate("/downloads")}
+                >
                   {mobile ? "" : "Download"}
                 </Btn>
               </div>
 
+              <div style={{ marginBottom: 28 }}>
+                <div className="k" style={{ marginBottom: 8 }}>
+                  WATCH ON OTHER SITES
+                </div>
+                <ExternalWatchLinks title={movie.title} />
+              </div>
+
               {movie.director ? (
-                <div className="ln" style={{ padding: "14px 0", display: "flex", gap: 24 }}>
+                <div
+                  className="ln"
+                  style={{ padding: "14px 0", display: "flex", gap: 24 }}
+                >
                   <span className="k" style={{ width: 110, margin: 0 }}>
                     DIRECTED BY
                   </span>
@@ -232,7 +289,10 @@ export default function Title() {
                 </div>
               ) : null}
               {movie.cast?.length ? (
-                <div className="ln" style={{ padding: "14px 0", display: "flex", gap: 24 }}>
+                <div
+                  className="ln"
+                  style={{ padding: "14px 0", display: "flex", gap: 24 }}
+                >
                   <span className="k" style={{ width: 110, margin: 0 }}>
                     STARRING
                   </span>
@@ -242,7 +302,13 @@ export default function Title() {
 
               {movie.mediaType === "tv" ? (
                 <div style={{ marginTop: 24 }}>
-                  <div style={{ display: "flex", alignItems: "center", marginBottom: 8 }}>
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      marginBottom: 8,
+                    }}
+                  >
                     <SectionHead icon="EPI" style={{ flex: 1, margin: 0 }}>
                       Episodes
                     </SectionHead>
@@ -250,20 +316,25 @@ export default function Title() {
                       className="s"
                       aria-label="Season"
                       value={String(season)}
-                      onChange={(event) => setSeason(Number(event.target.value))}
+                      onChange={event => setSeason(Number(event.target.value))}
                     >
                       {Array.from(
                         { length: Math.max(1, movie.seasons ?? 1) },
-                        (_, index) => index + 1,
-                      ).map((value) => (
+                        (_, index) => index + 1
+                      ).map(value => (
                         <option key={value} value={value}>
                           Season {value}
                         </option>
                       ))}
                     </select>
                   </div>
-                  <div style={{ maxHeight: mobile ? undefined : 420, overflow: "auto" }}>
-                    {episodes.map((episode) => (
+                  <div
+                    style={{
+                      maxHeight: mobile ? undefined : 420,
+                      overflow: "auto",
+                    }}
+                  >
+                    {episodes.map(episode => (
                       <button
                         key={episode}
                         type="button"
@@ -273,7 +344,7 @@ export default function Title() {
                               mediaType: "tv",
                               season,
                               episode,
-                            }),
+                            })
                           )
                         }
                         className="ln"
@@ -290,7 +361,9 @@ export default function Title() {
                           textAlign: "left",
                         }}
                       >
-                        <span style={{ width: 20, color: "#9B958C", fontSize: 14 }}>
+                        <span
+                          style={{ width: 20, color: "#9B958C", fontSize: 14 }}
+                        >
                           {episode}
                         </span>
                         <div
@@ -309,7 +382,12 @@ export default function Title() {
                               src={art}
                               alt=""
                               loading="lazy"
-                              style={{ width: "100%", height: "100%", objectFit: "cover", opacity: 0.6 }}
+                              style={{
+                                width: "100%",
+                                height: "100%",
+                                objectFit: "cover",
+                                opacity: 0.6,
+                              }}
                             />
                           ) : null}
                         </div>
@@ -329,13 +407,13 @@ export default function Title() {
             ) : mobile ? (
               <HoverRow
                 items={similarTiles}
-                onInfo={(item) => item.href && navigate(item.href)}
+                onInfo={item => item.href && navigate(item.href)}
               />
             ) : (
               <HoverRow
                 items={similarTiles}
-                onPlay={(item) => item.href && navigate(item.href)}
-                onInfo={(item) => item.href && navigate(item.href)}
+                onPlay={item => item.href && navigate(item.href)}
+                onInfo={item => item.href && navigate(item.href)}
               />
             )}
           </section>
